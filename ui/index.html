@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic Flow Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f7f5;--surface:#ffffff;--surface2:#f1f1ee;--line:#e4e3de;--line2:#d4d3cc;
+  --ink:#1b1b19;--ink2:#55544e;--ink3:#8a8982;
+  --accent:#2f6fd6;--accentSoft:#e7effc;--bar:#2f6fd6;--bar2:#a9a8a0;
+  --good:#1d7a4a;--bad:#c0392b;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141413;--surface:#1d1d1b;--surface2:#262624;--line:#30302d;--line2:#3d3d39;
+  --ink:#ecebe6;--ink2:#b3b2ab;--ink3:#7d7c75;
+  --accent:#6f9ff0;--accentSoft:#1f2b40;--bar:#6f9ff0;--bar2:#5a5953;
+  --good:#4fbf83;--bad:#ef7b6e;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.num,td.n,th.n{font-variant-numeric:tabular-nums}
+.wrap{max-width:1480px;margin:0 auto;padding:20px 20px 40px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px}
+h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
+.sub{color:var(--ink3);font-size:12.5px;margin-top:3px}
+.period{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink3)}
+.period select{font-weight:600;min-width:170px}
+.ap-back{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+.ap{width:min(920px,100%)}
+.ap-body{padding:6px 16px 16px}
+.ap-body h3{font-size:13px;margin:16px 0 4px}
+.ap-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.ap-row code{font-size:12px;background:var(--surface2);padding:5px 8px;border-radius:6px;word-break:break-all}
+#apImports td,#apPeriods td{vertical-align:top}
+#apImports input[type=date]{font:inherit;font-size:12px;padding:3px 5px;border:1px solid var(--line2);border-radius:6px;background:var(--surface);color:var(--ink)}
+#apRepo{flex:1 1 260px}
+#apBtn{margin-left:8px}
+.ap-banner{position:fixed;top:12px;right:12px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;z-index:30}
+.numin{width:80px}
+tr.open>td{background:var(--accentSoft)}
+tr.trend-row>td{padding:0;background:var(--surface2);white-space:normal}
+tr.trend-row:hover{background:none}
+.trend{padding:12px 14px 14px;max-width:calc(100vw - 80px)}
+.trend-hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.trend-t{font-weight:600}
+.trend .chart{padding:6px 0 4px}
+.trend-tbl{background:var(--surface);border-radius:8px}
+.trend-tbl td:first-child{color:var(--ink2);font-weight:500}
+.trend-tbl .cur{font-weight:700;background:var(--accentSoft)}
+.flag{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;margin:1px 4px 1px 0;white-space:nowrap}
+.flag.up{background:#e3f1ea;color:#1d6b42}.flag.down{background:#fbe7e4;color:#a5311f}
+@media (prefers-color-scheme:dark){.flag.up{background:#183326;color:#7fd3a4}.flag.down{background:#3a1d19;color:#f2a193}}
+[hidden]{display:none!important}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .l{font-size:11.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:20px;font-weight:650;margin-top:2px}
+.kpi .s{font-size:11.5px;color:var(--ink3)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line2);margin-bottom:14px}
+.tabs button{font:inherit;font-size:14px;font-weight:500;border:0;background:none;color:var(--ink2);padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.tabs button:hover{color:var(--ink)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+input[type=search],select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;min-width:0}
+input[type=search]{flex:1 1 220px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:13px;border:0;background:none;color:var(--ink2);padding:7px 11px;cursor:pointer}
+.seg button.on{background:var(--accentSoft);color:var(--accent);font-weight:600}
+.btn{font:inherit;font-size:13px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 11px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16px;align-items:start}
+.grid.wide{grid-template-columns:minmax(300px,490px) minmax(0,1fr)}
+#destTable th:last-child,#destTable td:last-child{padding-right:12px}
+.grid.wide #destTable td.dest{max-width:118px;white-space:normal;overflow:visible;line-height:1.25}
+@media (max-width:980px){.grid,.grid.wide{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.card h2{font-size:14px;margin:0;font-weight:600}
+.card .hd{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.muted{color:var(--ink3);font-size:12px}
+.listwrap{max-height:calc(100vh - 250px);min-height:360px;overflow:auto}
+@media (max-width:980px){.listwrap{max-height:420px}}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--surface2);font-size:11.5px;font-weight:600;color:var(--ink2);cursor:pointer;user-select:none;z-index:1}
+th.n,td.n{text-align:right}
+th .ar{color:var(--accent);font-size:10px;margin-left:3px}
+tbody tr:hover{background:var(--surface2)}
+#destTable tbody tr{cursor:pointer}
+#destTable th,#destTable td{padding:6px 5px;font-size:12.5px}
+#destTable td.dest{max-width:125px}
+#destTable tbody tr.sel{background:var(--accentSoft)}
+#destTable tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+td.dest{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.zero{color:var(--ink3)}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.detail{display:flex;flex-direction:column;gap:16px}
+.dh{padding:14px}
+.dh .t{font-size:18px;font-weight:650}
+.dkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px}
+.dkpis .kpi{background:var(--surface2);border:0}
+.dkpis .kpi .v{font-size:17px}
+.tblwrap{overflow:auto;max-height:520px}
+.tblwrap table{font-size:13px}
+.tblwrap th,.tblwrap td{padding:6px 5px}
+.tblwrap td.dest{max-width:150px}
+.chart{padding:10px 14px 14px;position:relative}
+.chart svg{display:block;width:100%}
+.chart text{fill:var(--ink2);font-size:11.5px;font-family:Inter,system-ui,sans-serif}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:7px 9px;border-radius:7px;line-height:1.4;opacity:0;transition:opacity .08s;z-index:5;max-width:260px}
+.tip b{font-weight:600}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--surface2);color:var(--ink2);margin-left:6px;font-weight:500}
+.empty{padding:30px;text-align:center;color:var(--ink3)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.note{font-size:11.5px;color:var(--ink3);margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Traffic Flow Dashboard</h1>
+      <div class="sub" id="cnt"></div>
+    </div>
+    <label class="period"><span>Period</span><select id="month"></select></label>
+  </header>
+
+  <div class="kpis" id="topKpis"></div>
+
+  <div class="tabs" id="tabs"><button data-m="dest" class="on" id="tab-dest">By destination</button><button data-m="cust" id="tab-cust">By customer</button><button data-m="supp" id="tab-supp">By vendor</button><button data-m="ana" id="tab-ana">Analytics</button></div>
+
+  <div class="filters">
+    <input type="search" id="q" placeholder="Search destination…" autocomplete="off">
+    <select id="country"><option value="">All countries</option></select>
+    <select id="partner"><option value="">All customers</option></select>
+    <div class="seg" id="activeSeg"><button data-v="all" class="on">All routes</button><button data-v="conn">With connected calls</button></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="hd"><h2 id="listTitle">Destinations</h2><span class="muted" id="destCount"></span></div>
+      <div class="listwrap">
+        <table id="destTable">
+          <thead><tr>
+            <th data-k="name" id="thName">Destination</th>
+            <th class="n" data-k="nc" id="thCount">Cust.</th>
+            <th class="n" data-k="min">Minutes</th>
+            <th class="n" data-k="asr">ASR</th>
+            <th class="n" data-k="acd" id="thACD">ACD</th>
+            <th class="n" data-k="sell" id="thSell" title="Customer rate, minutes-weighted">Sell</th>
+            <th class="n" data-k="buy" id="thBuy" title="Cost rate (reverse price), minutes-weighted">Buy</th>
+            <th class="n" data-k="rc" id="thRC">Revenue</th>
+            <th class="n" data-k="pl">Profit</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="detail" id="detail"></div>
+  </div>
+  <div id="analytics" class="detail" hidden></div>
+  <div class="note">Figures from the uploaded report. Customer = Originated rows, Vendor = Terminated rows. ASR = connected ÷ attempts; ACD = minutes ÷ connected (totals recomputed from the rows). Revenue / Cost: on customer rows Revenue = rate × minutes and Cost = reverse price × minutes; on vendor rows Cost = rate × minutes and Revenue = reverse price × minutes. Profit = Revenue − Cost. Profit % is the system's own figure per row (its billing can differ slightly from rate × minutes); in totals it is Profit ÷ Cost. List figures cover the customer side; on the destination list Sell = customer rate and Buy = reverse price (cost rate), both minutes-weighted. Months combine every file loaded for that month; days are the daily files.</div>
+</div>
+<div id="appPanel" class="ap-back" hidden>
+  <div class="ap card">
+    <div class="hd"><h2>Data &amp; updates</h2><button class="btn" id="apClose">Close</button></div>
+    <div class="ap-body">
+      <section>
+        <h3>Reports folder</h3>
+        <div class="muted">Put each daily traffic report (.xlsx) here. New files are picked up automatically within a few seconds; the date is read from the file name (exported on the 3rd = traffic of the 2nd).</div>
+        <div class="ap-row"><code id="apFolder"></code></div>
+        <div class="ap-row"><button class="btn" id="apChoose">Change folder…</button><button class="btn" id="apOpen">Open in Finder</button><button class="btn" id="apScan">Check folder now</button></div>
+      </section>
+      <section>
+        <h3>Files in the folder</h3>
+        <div class="tblwrap" style="max-height:260px"><table id="apImports"><thead><tr><th>File</th><th>Traffic date</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section>
+        <h3>Loaded periods</h3>
+        <div class="tblwrap" style="max-height:220px"><table id="apPeriods"><thead><tr><th>Period</th><th>Source</th><th></th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section>
+        <h3>Updates from GitHub</h3>
+        <div class="muted">Improvements made in the Claude version are published to your GitHub repository; the app checks it at start-up.</div>
+        <div class="ap-row"><input type="search" id="apRepo" placeholder="your-username/traffic-dashboard"><button class="btn" id="apSaveRepo">Save</button><button class="btn" id="apCheck">Check for updates</button></div>
+        <div class="ap-row muted" id="apUpd"></div>
+        <div class="ap-row muted" id="apVer"></div>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="ap-banner" id="apBanner" hidden></div>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/*DATA*/
+</script>
+<script>
+(function(){
+const P=TF.p, D=TF.d;
+const RAW=TF.r;
+const country=d=>d.split('-')[0].trim();
+const fmtI=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+const f0=v=>fmtI.format(Math.round(v));
+const f2=v=>v==null?'–':v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fp=v=>v==null?'–':(+v).toLocaleString('en-US',{maximumFractionDigits:5});
+const fpct=v=>v==null||isNaN(v)?'–':v.toFixed(v<10&&v>0?1:0)+'%';
+const asrOf=a=>a.att?a.conn/a.att*100:null;
+const acdOf=a=>a.conn?a.min/a.conn:null;
+const agg=rs=>rs.reduce((a,r)=>{a.att+=r.att;a.conn+=r.conn;a.min+=r.min;a.revenue+=r.revenue;a.cost+=r.cost;a.pl+=r.pl;return a},{att:0,conn:0,min:0,revenue:0,cost:0,pl:0});
+const fr=v=>v==null?'–':v.toFixed(4);
+// sell = customer rate, buy = reverse price (what the traffic costs); minutes-weighted, plain average when no minutes
+function rateOf(rs,kind,a){
+  if(a.min>0)return (kind==='sell'?a.revenue:a.cost)/a.min;
+  const v=rs.map(r=>kind==='sell'?r.price:r.rev).filter(x=>x!=null&&x>0);
+  return v.length?v.reduce((s,x)=>s+x,0)/v.length:null;
+}
+const mPct=a=>a.cost?a.pl/a.cost*100:null;
+const sgn=v=>v<-0.005?'neg':v>0.005?'pos':'';
+const $=s=>document.querySelector(s);
+const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
+const cmpName=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'});
+
+// ---------- periods ----------
+const PER=TF.per;
+const monthsList=[...new Set(PER.map(p=>p.month))];
+const monthLabel=m=>new Date(m+'-01T00:00:00').toLocaleString('en-GB',{month:'long',year:'numeric'});
+const dayIdx=PER.map((p,i)=>p.days===1?i:-1).filter(i=>i>=0);
+function coverage(idx){
+  const ds=[];idx.forEach(i=>{let a=new Date(PER[i].from+'T00:00:00'),b=new Date(PER[i].to+'T00:00:00');for(;a<=b;a.setDate(a.getDate()+1))ds.push(new Date(a))});
+  ds.sort((a,b)=>a-b);const runs=[];let s=ds[0],pv=ds[0];
+  for(const d of ds.slice(1)){if((d-pv)>864e5*1.5){runs.push([s,pv]);s=d}pv=d}runs.push([s,pv]);
+  const f=d=>d.getDate();const last=ds[ds.length-1];
+  return {text:runs.map(([a,b])=>a.getMonth()!==b.getMonth()?`${a.toLocaleString('en-GB',{day:'numeric',month:'short'})}–${f(b)}`:(+a===+b?f(a):`${f(a)}–${f(b)}`)).join(', ')+' '+last.toLocaleString('en-GB',{month:'short',year:'numeric'}),days:ds.length};
+}
+function mergeRows(idx,div=1){
+  const set=new Set(idx),m=new Map();
+  for(const r of RAW){if(!set.has(r[0]))continue;
+    const k=r[1]+'|'+r[3]+'|'+r[2]+'|'+r[4];let a=m.get(k);
+    if(!a){a={p:r[1],cust:r[3],d:r[2],price:r[4],att:0,conn:0,min:0,rx:0,rw:0,px:0,pw:0,lr:null,lp:null};m.set(k,a)}
+    a.att+=r[5];a.conn+=r[6];a.min+=r[7];
+    if(r[8]!=null){if(r[7]>0){a.rx+=r[8]*r[7];a.rw+=r[7]}a.lr=r[8]}
+    if(r[9]!=null){if(r[7]>0){a.px+=r[9]*r[7];a.pw+=r[7]}a.lp=r[9]}
+  }
+  const out=[];
+  for(const a of m.values()){
+    const o={p:P[a.p],d:D[a.d],cust:a.cust===1,price:a.price,att:a.att/div,conn:a.conn/div,min:a.min/div,
+      rev:a.rw?Math.round(a.rx/a.rw*1e6)/1e6:a.lr,profit:a.pw?Math.round(a.px/a.pw*100)/100:a.lp};
+    o.asr=o.att&&o.conn?Math.round(o.conn/o.att*100):null;o.acd=o.conn?Math.round(o.min/o.conn*100)/100:null;
+    const own=o.price*o.min,other=(o.rev||0)*o.min;
+    if(o.cust){o.revenue=own;o.cost=other}else{o.cost=own;o.revenue=other}
+    o.pl=o.revenue-o.cost;out.push(o);
+  }
+  return out;
+}
+let period='m:'+monthsList[monthsList.length-1], rows=[], customers=[], dests=[];
+function periodIdx(v){
+  if(v==='all')return PER.map((_,i)=>i);
+  if(v.startsWith('m:'))return PER.map((p,i)=>p.month===v.slice(2)?i:-1).filter(i=>i>=0);
+  return [+v.slice(2)];
+}
+function applyPeriod(){
+  const idx=periodIdx(period); rows=mergeRows(idx);
+  customers=[...new Set(rows.filter(r=>r.cust).map(r=>r.p))].sort(cmpName);
+  dests=[...new Set(rows.map(r=>r.d))].sort(cmpName);
+  const c=coverage(idx);
+  const name=period==='all'?'All periods':period.startsWith('m:')?monthLabel(period.slice(2)):`${PER[+period.slice(2)].dow} ${PER[+period.slice(2)].label}`;
+  $('#cnt').textContent=`${name} · covers ${c.text} (${c.days} day${c.days>1?'s':''}) · ${f0(rows.length)} rows`;
+}
+function buildPeriodSelect(){
+  const s=$('#month');s.innerHTML='';
+  const g1=el('optgroup');g1.label='Months';
+  monthsList.forEach(m=>{const idx=periodIdx('m:'+m);const c=coverage(idx);const o=el('option',null,`${monthLabel(m)}${c.days<new Date(+m.slice(0,4),+m.slice(5),0).getDate()?` (${c.text.replace(/ \d{4}$/,'')})`:''}`);o.value='m:'+m;g1.append(o)});
+  s.append(g1);
+  if(dayIdx.length){const g2=el('optgroup');g2.label='Days';dayIdx.slice().reverse().forEach(i=>{const o=el('option',null,`${PER[i].dow} ${PER[i].label}`);o.value='d:'+i;g2.append(o)});s.append(g2)}
+  if(monthsList.length>1){const o=el('option',null,'All periods combined');o.value='all';s.append(o)}
+  s.value=period;
+}
+
+// ---------- 7-day trend (analytics drill-down) ----------
+const dayCache=new Map();
+const dayRows=i=>{if(!dayCache.has(i))dayCache.set(i,mergeRows([i]));return dayCache.get(i)};
+const isoAdd=(s,n)=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+function trendData(kind,name,endIdx,extra){
+  const end=PER[endIdx].from,out=[];
+  for(let k=6;k>=0;k--){
+    const ds=isoAdd(end,-k);const i=dayIdx.find(j=>PER[j].from===ds);
+    const d=new Date(ds+'T00:00:00Z');const lab=d.toLocaleString('en-GB',{weekday:'short',timeZone:'UTC'})+' '+d.getUTCDate();
+    if(i==null){out.push({lab,ds,missing:true});continue}
+    const rs=dayRows(i).filter(r=>(kind==='supp'?(!r.cust&&r.p===name):(r.cust&&(kind==='dest'?r.d===name:r.p===name)))&&(!extra||extra(r)));
+    const a=agg(rs);out.push({lab,ds,idx:i,...a,asr:asrOf(a),acd:acdOf(a)});
+  }
+  return out;
+}
+function trendPanel(kind,name,onOpen,endIdxArg,extra,note){
+  const box=el('div','trend');
+  const endIdx=endIdxArg!=null?endIdxArg:+AN.a.slice(2), data=trendData(kind,name,endIdx,extra);
+  const hd=el('div','trend-hd');
+  hd.append(el('div','trend-t',`${onOpen?name+' · ':''}Last 7 days to ${PER[endIdx].label}`));
+  if(note)hd.append(el('span','muted',note));
+  if(onOpen){const b=el('button','btn',`Open in ${kind==='dest'?'By destination':kind==='cust'?'By customer':'By vendor'} tab →`);b.onclick=e=>{e.stopPropagation();onOpen()};hd.append(b)}
+  box.append(hd);
+  const chart=el('div','chart');box.append(chart);
+  requestAnimationFrame(()=>drawTrend(chart,data,endIdx));
+  // table view
+  const t=el('table','trend-tbl');const hr=el('tr');hr.append(el('th',null,''));data.forEach(d=>{const th=el('th','n',d.lab);if(d.idx===endIdx)th.classList.add('cur');hr.append(th)});
+  const th=el('thead');th.append(hr);t.append(th);const tb=el('tbody');
+  const line=(l,f,cls)=>{const tr=el('tr');tr.append(el('td',null,l));data.forEach(d=>{const c=el('td','n',d.missing?'·':f(d));if(cls&&!d.missing)c.className='n '+cls(d);if(d.idx===endIdx)c.classList.add('cur');tr.append(c)});tb.append(tr)};
+  line('Minutes',d=>f0(d.min));line('Attempts',d=>f0(d.att));line('ASR',d=>fpct(d.asr));line('ACD',d=>f2(d.acd));
+  line(kind==='supp'?'Cost':'Revenue',d=>f0(kind==='supp'?d.cost:d.revenue));line('Profit',d=>f2(d.pl),d=>sgn(d.pl));
+  t.append(tb);const w=el('div','tblwrap');w.style.maxHeight='none';w.append(t);box.append(w);
+  if(data.some(d=>d.missing))box.append(el('div','muted','· = no daily file for that day (1–15 Nov came as one combined file)'));
+  return box;
+}
+function drawTrend(box,data,endIdx){
+  const W=Math.max(280,box.clientWidth-4),H=190,pl=8,pr=8,pt=22,pb=26;
+  const mx=Math.max(1,...data.map(d=>d.missing?0:d.min));
+  const ns='http://www.w3.org/2000/svg';const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+  const n=data.length,slot=(W-pl-pr)/n,bw=Math.min(56,slot*0.62),ih=H-pt-pb;
+  const base=document.createElementNS(ns,'line');base.setAttribute('x1',pl);base.setAttribute('x2',W-pr);base.setAttribute('y1',H-pb);base.setAttribute('y2',H-pb);base.setAttribute('stroke','var(--line2)');svg.append(base);
+  const tip=$('#tip');
+  data.forEach((d,i)=>{
+    const cx=pl+slot*i+slot/2;const g=document.createElementNS(ns,'g');
+    const lab=document.createElementNS(ns,'text');lab.setAttribute('x',cx);lab.setAttribute('y',H-8);lab.setAttribute('text-anchor','middle');lab.textContent=d.lab;if(d.idx===endIdx)lab.setAttribute('font-weight','700');g.append(lab);
+    if(!d.missing){
+      const h=Math.max(d.min>0?3:0,ih*d.min/mx);
+      const r=document.createElementNS(ns,'rect');r.setAttribute('x',cx-bw/2);r.setAttribute('y',H-pb-h);r.setAttribute('width',bw);r.setAttribute('height',h);r.setAttribute('rx',4);
+      r.setAttribute('fill',d.idx===endIdx?'var(--accent)':'var(--bar2)');g.append(r);
+      const v=document.createElementNS(ns,'text');v.setAttribute('x',cx);v.setAttribute('y',H-pb-h-6);v.setAttribute('text-anchor','middle');v.textContent=d.min>=10000?Math.round(d.min/1000)+'k':f0(d.min);g.append(v);
+    }else{
+      const v=document.createElementNS(ns,'text');v.setAttribute('x',cx);v.setAttribute('y',H-pb-6);v.setAttribute('text-anchor','middle');v.textContent='no file';v.setAttribute('opacity','.6');g.append(v);
+    }
+    const hit=document.createElementNS(ns,'rect');hit.setAttribute('x',cx-slot/2);hit.setAttribute('y',0);hit.setAttribute('width',slot);hit.setAttribute('height',H);hit.setAttribute('fill','transparent');g.append(hit);
+    hit.addEventListener('pointermove',e=>{tip.innerHTML='';tip.append(el('b',null,d.lab+' '+d.ds.slice(0,4)));
+      if(d.missing)tip.append(el('div',null,'No daily file'));else tip.append(el('div',null,`Minutes ${f0(d.min)} · Attempts ${f0(d.att)}`),el('div',null,`ASR ${fpct(d.asr)} · ACD ${f2(d.acd)}`),el('div',null,`Revenue ${f2(d.revenue)} · Cost ${f2(d.cost)}`),el('div',null,`Profit ${f2(d.pl)}`));
+      tip.style.opacity=1;tip.style.position='fixed';const tw=tip.offsetWidth;let x=e.clientX+14;if(x+tw>innerWidth-8)x=e.clientX-tw-14;tip.style.left=x+'px';tip.style.top=(e.clientY+12)+'px'});
+    hit.addEventListener('pointerleave',()=>tip.style.opacity=0);
+    svg.append(g);
+  });
+  box.append(svg);
+}
+
+
+// 7-day card for the tab detail panels
+function trendEnd(){
+  if(!dayIdx.length)return null;
+  if(period.startsWith('d:'))return {i:+period.slice(2)};
+  const inSel=periodIdx(period).filter(i=>PER[i].days===1);
+  if(inSel.length)return {i:inSel.sort((a,b)=>PER[a].from<PER[b].from?-1:1).pop()};
+  return {i:dayIdx[dayIdx.length-1],note:'No daily files in the selected period — showing the latest 7 days'};
+}
+function trendCard(kind,name,extra,sub){
+  const e=trendEnd(); if(!e)return null;
+  const c=el('div','card');const p=trendPanel(kind,name,null,e.i,extra,e.note||sub);p.style.background='var(--surface)';c.append(p);return c;
+}
+// ---------- analytics ----------
+const AN={a:null,b:null,thr:30,minMin:500,show:'flag',sort:{k:'abs',dir:-1}};
+function baselineOptions(){
+  const opts=[];
+  dayIdx.slice().reverse().forEach(i=>opts.push({v:'d:'+i,t:`${PER[i].dow} ${PER[i].label}`}));
+  PER.forEach((p,i)=>{if(p.days>1)opts.push({v:'avg:'+i,t:`Daily average · ${p.label}`})});
+  monthsList.forEach(m=>{const idx=periodIdx('m:'+m);if(idx.length>1)opts.push({v:'mavg:'+m,t:`Daily average · ${monthLabel(m)} (excl. compared day)`})});
+  return opts;
+}
+function anaSet(v){ // -> {rows,label,days}
+  if(v.startsWith('d:')){const i=+v.slice(2);return {rows:mergeRows([i]),label:`${PER[i].dow} ${PER[i].label}`}}
+  if(v.startsWith('avg:')){const i=+v.slice(4);return {rows:mergeRows([i],PER[i].days),label:`avg/day ${PER[i].label}`}}
+  const idx=periodIdx('m:'+v.slice(5)).filter(i=>'d:'+i!==AN.a);const c=coverage(idx);return {rows:mergeRows(idx,c.days),label:`avg/day ${c.text}`};
+}
+function defaultCompare(){
+  if(!dayIdx.length)return;
+  const a=dayIdx[dayIdx.length-1];AN.a='d:'+a;
+  const prev=new Date(PER[a].from+'T00:00:00Z');prev.setUTCDate(prev.getUTCDate()-1);const ps=prev.toISOString().slice(0,10);
+  const pd=dayIdx.find(i=>PER[i].from===ps);
+  if(pd!=null){AN.b='d:'+pd;return}
+  const cover=PER.findIndex(p=>p.days>1&&p.from<=ps&&p.to>=ps);
+  AN.b=cover>=0?'avg:'+cover:baselineOptions().find(o=>o.v!==AN.a)?.v;
+}
+function groupBy(rs,keyFn){const m=new Map();for(const r of rs){const k=keyFn(r);let a=m.get(k);if(!a){a={att:0,conn:0,min:0,revenue:0,cost:0,pl:0};m.set(k,a)}a.att+=r.att;a.conn+=r.conn;a.min+=r.min;a.revenue+=r.revenue;a.cost+=r.cost;a.pl+=r.pl}return m}
+function compare(A,B,keyFn,filter){
+  const ma=groupBy(A.filter(filter),keyFn),mb=groupBy(B.filter(filter),keyFn),out=[];
+  const z={att:0,conn:0,min:0,revenue:0,cost:0,pl:0};
+  for(const k of new Set([...ma.keys(),...mb.keys()])){
+    const a=ma.get(k)||z,b=mb.get(k)||z;
+    const d=a.min-b.min,dp=b.min?d/b.min*100:(a.min?Infinity:0);
+    const asrA=asrOf(a),asrB=asrOf(b),acdA=acdOf(a),acdB=acdOf(b);
+    const big=Math.max(a.min,b.min)>=AN.minMin;
+    const flags=[];
+    if(big){
+      if(b.min<1&&a.min>=AN.minMin)flags.push(['New','up']);
+      else if(a.min<1&&b.min>=AN.minMin)flags.push(['Stopped','down']);
+      else if(dp>=AN.thr)flags.push(['Up '+Math.round(dp)+'%','up']);
+      else if(dp<=-AN.thr)flags.push(['Down '+Math.round(-dp)+'%','down']);
+      if(asrA!=null&&asrB!=null&&a.att>=200&&b.att>=200&&asrB-asrA>=5)flags.push([`ASR −${Math.round(asrB-asrA)} pts`,'down']);
+      if(acdA!=null&&acdB&&a.conn>=50&&b.conn>=50&&(acdB-acdA)/acdB>=0.25)flags.push([`ACD −${Math.round((acdB-acdA)/acdB*100)}%`,'down']);
+      if(a.pl<-1&&b.pl>=0)flags.push(['Now loss-making','down']);
+    }
+    out.push({k,a,b,d,dp,asrA,asrB,acdA,acdB,flags});
+  }
+  return out;
+}
+function fmtDp(v){return v===Infinity?'new':isFinite(v)?(v>0?'+':'')+v.toFixed(Math.abs(v)<10?1:0)+'%':'–'}
+AN.open=null;
+function anaTable(title,sub,list,firstLabel,jump,kind){
+  const c=el('div','card');const h=el('div','hd');const h2=el('h2',null,title);
+  const fl=list.filter(x=>x.flags.length);h2.append(el('span','pill',fl.length+' flagged'));h.append(h2,el('span','muted',sub));c.append(h);
+  let L=AN.show==='flag'?fl:list.filter(x=>x.a.min||x.b.min||x.a.att||x.b.att);
+  const S=AN.sort;const val=(x,k)=>k==='abs'?Math.abs(x.d):k==='name'?x.k:k==='dp'?(isFinite(x.dp)?x.dp:1e9):k==='a'?x.a.min:k==='b'?x.b.min:k==='d'?x.d:k==='pla'?x.a.pl:x.b.pl;
+  L.sort((x,y)=>{const p=val(x,S.k),q=val(y,S.k);return typeof p==='string'?S.dir*cmpName(p,q):S.dir*(p-q)});
+  if(!L.length){c.append(el('div','empty',AN.show==='flag'?'Nothing flagged at these thresholds':'No traffic'));return c}
+  const more=L.length>300;L=L.slice(0,300);
+  const w=el('div','tblwrap');const t=el('table');const hr=el('tr');
+  const cols=[['name',firstLabel,0],['b','Min '+AN.lb,1],['a','Min '+AN.la,1],['d','Δ min',1],['dp','Δ %',1],['x','ASR',1],['y','ACD',1],['plb','Profit '+AN.lb,1],['pla','Profit '+AN.la,1],['f','Flags',0]];
+  for(const [k,l,n] of cols){const th=el('th',n?'n':'',l);th.dataset.k=k;if(!['x','y','f'].includes(k))th.onclick=()=>{S.dir=S.k===k?-S.dir:(k==='name'?1:-1);S.k=k;renderAna()};if(S.k===k)th.append(el('span','ar',S.dir<0?'▼':'▲'));hr.append(th)}
+  const th=el('thead');th.append(hr);t.append(th);const tb=el('tbody');
+  for(const x of L){const tr=el('tr');
+    const n=el('td','dest',x.k);n.title=x.k;tr.append(n);
+    tr.append(el('td','n',f0(x.b.min)),el('td','n',f0(x.a.min)));
+    tr.append(el('td','n '+sgn(x.d),(x.d>0?'+':'')+f0(x.d)),el('td','n '+sgn(isFinite(x.dp)?x.dp:1),fmtDp(x.dp)));
+    tr.append(el('td','n',`${fpct(x.asrB)} → ${fpct(x.asrA)}`),el('td','n',`${f2(x.acdB)} → ${f2(x.acdA)}`));
+    tr.append(el('td','n '+sgn(x.b.pl),f2(x.b.pl)),el('td','n '+sgn(x.a.pl),f2(x.a.pl)));
+    const fc=el('td');x.flags.forEach(([t,c])=>fc.append(el('span','flag '+c,t)));tr.append(fc);
+    const key=kind+'|'+x.k; tr.style.cursor='pointer'; tr.title='Show last 7 days';
+    if(AN.open===key)tr.classList.add('open');
+    tr.onclick=()=>{AN.open=AN.open===key?null:key; const y=window.scrollY; renderAna(); window.scrollTo(0,y)};
+    tb.append(tr);
+    if(AN.open===key){const er=el('tr','trend-row');const td=el('td');td.colSpan=cols.length;td.append(trendPanel(kind,x.k,()=>jump(x.k)));er.append(td);tb.append(er)}
+  }
+  t.append(tb);w.append(t);c.append(w);if(more)c.append(el('div','muted',`Showing first 300 — narrow with thresholds`));
+  return c;
+}
+function jumpTo(m,name){ if(AN.a.startsWith('d:')){period=AN.a;$('#month').value=period;applyPeriod();topKpis()} mode=m; S[m].q='';S[m].country='';S[m].other='';S[m].sel=name; setupMode(); window.scrollTo({top:0}); }
+function renderAna(){
+  const box=$('#analytics');box.innerHTML='';
+  if(!dayIdx.length){box.append(el('div','card empty','Analytics needs at least one daily file.'));return}
+  if(!AN.a)defaultCompare();
+  const ctl=el('div','filters');
+  const sa=el('select');dayIdx.slice().reverse().forEach(i=>{const o=el('option',null,`${PER[i].dow} ${PER[i].label}`);o.value='d:'+i;sa.append(o)});sa.value=AN.a;
+  const sb=el('select');baselineOptions().forEach(o=>{const x=el('option',null,o.t);x.value=o.v;sb.append(x)});sb.value=AN.b;
+  sa.onchange=()=>{AN.a=sa.value;renderAna()};sb.onchange=()=>{AN.b=sb.value;renderAna()};
+  const lab=(t,n)=>{const l=el('label','period');l.append(el('span',null,t),n);return l};
+  const thr=el('input');thr.type='number';thr.min=5;thr.step=5;thr.value=AN.thr;thr.className='numin';thr.onchange=()=>{AN.thr=Math.max(1,+thr.value||30);renderAna()};
+  const mm=el('input');mm.type='number';mm.min=0;mm.step=100;mm.value=AN.minMin;mm.className='numin';mm.onchange=()=>{AN.minMin=Math.max(0,+mm.value||0);renderAna()};
+  const seg=el('div','seg');[['flag','Flagged only'],['all','All']].forEach(([v,t])=>{const b=el('button',AN.show===v?'on':'',t);b.onclick=()=>{AN.show=v;renderAna()};seg.append(b)});
+  ctl.append(lab('Compare',sa),lab('against',sb),lab('Flag change ≥ %',thr),lab('Min. minutes',mm),seg);
+  box.append(ctl);
+  const A=anaSet(AN.a),B=anaSet(AN.b);AN.la=A.label.replace(/^\w{3} /,'').replace(/ \d{4}$/,'');AN.lb=B.label.startsWith('avg')?'avg':B.label.replace(/^\w{3} /,'').replace(/ \d{4}$/,'');
+  if(AN.a===AN.b){box.append(el('div','card empty','Pick two different periods to compare.'));return}
+  // headline comparison
+  const ca=agg(A.rows.filter(r=>r.cust)),cb=agg(B.rows.filter(r=>r.cust));
+  const hc=el('div','card dh');hc.append(el('div','t',`${A.label}  vs  ${B.label}`),el('div','muted','Customer side (Originated). Baseline averages are per day.'));
+  const k=el('div','dkpis');
+  const cmpK=(l,a,b,fmt,isPct)=>{const d=isPct?a-b:(b?(a-b)/b*100:null);const kk=el('div','kpi');kk.append(el('div','l',l),el('div','v num',fmt(a)),el('div','s '+(d==null?'':sgn(d)),`${fmt(b)} · ${d==null?'–':(d>0?'+':'')+d.toFixed(1)+(isPct?' pts':'%')}`));k.append(kk)};
+  cmpK('Minutes',ca.min,cb.min,f0);cmpK('Attempts',ca.att,cb.att,f0);cmpK('Connected',ca.conn,cb.conn,f0);
+  cmpK('ASR %',asrOf(ca)||0,asrOf(cb)||0,v=>v.toFixed(1)+'%',true);cmpK('ACD',acdOf(ca)||0,acdOf(cb)||0,f2);
+  cmpK('Revenue',ca.revenue,cb.revenue,f0);cmpK('Profit',ca.pl,cb.pl,f0);
+  hc.append(k);box.append(hc);
+  const isC=r=>r.cust,isV=r=>!r.cust;
+  const dl=compare(A.rows,B.rows,r=>r.d,isC),cl=compare(A.rows,B.rows,r=>r.p,isC),vl=compare(A.rows,B.rows,r=>r.p,isV);
+  const sum=el('div','card dh');const cnt=(l)=>{const m={};l.forEach(x=>x.flags.forEach(([t])=>{const key=t.split(' ')[0]==='Now'?'Loss':t.split(' ')[0];m[key]=(m[key]||0)+1}));return m};
+  const all={};[dl,cl,vl].forEach(l=>Object.entries(cnt(l)).forEach(([a,b])=>all[a]=(all[a]||0)+b));
+  sum.append(el('div','muted',`Flags: volume change ≥ ${AN.thr}% where either side has ≥ ${f0(AN.minMin)} minutes; ASR down ≥ 5 pts; ACD down ≥ 25%; profit turning negative.`));
+  const chips=el('div');chips.style.marginTop='8px';Object.entries(all).forEach(([a,b])=>chips.append(el('span','flag '+(['Up','New'].includes(a)?'up':'down'),`${a}: ${b}`)));if(!Object.keys(all).length)chips.append(el('span','muted','No flags at these thresholds.'));sum.append(chips);box.append(sum);
+  box.append(anaTable('Destinations','customer traffic per destination · click a row for its last 7 days',dl,'Destination',n=>jumpTo('dest',n),'dest'));
+  box.append(anaTable('Customers','Originated · click a row for its last 7 days',cl,'Customer',n=>jumpTo('cust',n),'cust'));
+  box.append(anaTable('Vendors','Terminated · click a row for its last 7 days',vl,'Vendor',n=>jumpTo('supp',n),'supp'));
+}
+const countries=[...new Set(D.map(country))].sort(cmpName);
+
+// per-mode state
+const S={
+  dest:{q:'',country:'',other:'',sort:{k:'min',dir:-1},sel:null},
+  cust:{q:'',country:'',other:'',sort:{k:'min',dir:-1},sel:null},
+  supp:{q:'',country:'',other:'',sort:{k:'min',dir:-1},sel:null}
+};
+const HASH={dest:'by-destination',cust:'by-customer',supp:'by-vendor',ana:'analytics'};
+const modeFromHash=()=>({'#by-customer':'cust','#by-vendor':'supp','#analytics':'ana'})[location.hash]||'dest';
+let mode='dest', onlyConn=false;
+const ts={a:{k:'min',dir:-1},b:{k:'min',dir:-1}};
+const st=()=>S[mode];
+
+
+function fillSelect(sel,first,vals){sel.innerHTML='';const o=el('option',null,first);o.value='';sel.append(o);vals.forEach(v=>{const x=el('option',null,v);x.value=v;sel.append(x)})}
+
+function kpi(parent,l,v,s,cls){const k=el('div','kpi');k.append(el('div','l',l),el('div','v num'+(cls?' '+cls:''),v));if(s)k.append(el('div','s',s));parent.append(k)}
+
+function topKpis(){
+  const c=agg(rows.filter(r=>r.cust)), s=agg(rows.filter(r=>!r.cust));
+  const t=$('#topKpis');t.innerHTML='';
+  kpi(t,'Customer minutes',f0(c.min),`${f0(c.conn)} connected calls`);
+  kpi(t,'Customer attempts',f0(c.att),`ASR ${fpct(asrOf(c))} · ACD ${f2(acdOf(c))}`);
+  kpi(t,'Vendor attempts',f0(s.att),`ASR ${fpct(asrOf(s))} · ACD ${f2(acdOf(s))}`);
+  kpi(t,'Customers',f0(customers.length),'partners originating');
+  kpi(t,'Vendors',f0(new Set(rows.filter(r=>!r.cust).map(r=>r.p)).size),'partners terminating');
+  kpi(t,'Revenue',f0(c.revenue),'customer side');
+  kpi(t,'Cost',f0(c.cost),'customer side');
+  kpi(t,'Profit',f0(c.pl),`${f2(mPct(c))}% on cost`,sgn(c.pl));
+}
+
+function setupMode(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  const ana=mode==='ana';
+  $('#analytics').hidden=!ana; document.querySelector('.grid').hidden=ana; document.querySelector('.wrap > .filters').hidden=ana;
+  $('#topKpis').hidden=ana; document.querySelector('header .period').style.visibility=ana?'hidden':''; $('#cnt').style.visibility=ana?'hidden':'';
+  document.querySelector('.grid').classList.add('wide');
+  if(ana){try{history.replaceState(null,'','#analytics')}catch(e){};renderAna();return}
+  const s=st();
+  $('#thRC').hidden=mode==='dest'; ['#thACD','#thSell','#thBuy'].forEach(x=>$(x).hidden=mode!=='dest'); if((mode==='dest'&&s.sort.k==='rc')||(mode!=='dest'&&['acd','sell','buy'].includes(s.sort.k)))s.sort.k='min';
+  if(mode==='dest'){
+    $('#q').placeholder='Search destination…';
+    fillSelect($('#partner'),'All customers',customers);
+    $('#listTitle').textContent='Destinations'; $('#thName').textContent='Destination'; $('#thCount').textContent='Cust.';
+  }else{
+    const sup=mode==='supp';
+    $('#q').placeholder=sup?'Search vendor…':'Search customer…';
+    fillSelect($('#partner'),'All destinations',dests);
+    $('#listTitle').textContent=sup?'Vendors':'Customers'; $('#thRC').textContent=sup?'Cost':'Revenue'; $('#thName').textContent=sup?'Vendor':'Customer'; $('#thCount').textContent='Dest.';
+  }
+  $('#q').value=s.q; $('#country').value=s.country; $('#partner').value=s.other;
+  try{if(location.hash!=='#'+HASH[mode])history.replaceState(null,'','#'+HASH[mode])}catch(e){}
+  renderList();
+}
+
+// rows passing the global filters (country + optional cross filter) for the list
+function buildList(){
+  const s=st(); const q=s.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const by=new Map();
+  const wantCust=mode!=='supp';
+  for(const r of rows){
+    if(r.cust!==wantCust)continue;
+    if(s.country&&country(r.d)!==s.country)continue;
+    if(mode==='dest'){
+      if(s.other&&r.p!==s.other)continue;
+      if(q.length){const d=r.d.toLowerCase();if(!q.every(w=>d.includes(w)))continue}
+    }else{
+      if(s.other&&r.d!==s.other)continue;
+      if(q.length){const p=r.p.toLowerCase();if(!q.every(w=>p.includes(w)))continue}
+    }
+    const key=mode==='dest'?r.d:r.p;
+    let o=by.get(key); if(!o){o={name:key,rs:[]};by.set(key,o)} o.rs.push(r);
+  }
+  // in dest mode, also include destinations with vendor-only traffic when no cross filter
+  if(mode==='dest'&&!s.other){
+    for(const r of rows){ if(r.cust||by.has(r.d))continue;
+      if(s.country&&country(r.d)!==s.country)continue;
+      if(q.length){const d=r.d.toLowerCase();if(!q.every(w=>d.includes(w)))continue}
+      by.set(r.d,{name:r.d,rs:[]});
+    }
+  }
+  let list=[...by.values()].map(o=>{const a=agg(o.rs);return {name:o.name,nc:new Set(o.rs.map(r=>mode==='dest'?r.p:r.d)).size,att:a.att,conn:a.conn,min:a.min,asr:asrOf(a),acd:acdOf(a),sell:rateOf(o.rs,'sell',a),buy:rateOf(o.rs,'buy',a),pl:a.pl,rc:mode==='supp'?a.cost:a.revenue}});
+  if(onlyConn)list=list.filter(o=>o.conn>0);
+  const {k,dir}=s.sort;
+  list.sort((a,b)=>{const x=a[k],y=b[k];if(typeof x==='string')return dir*cmpName(x,y);return dir*((x??-1)-(y??-1))||cmpName(a.name,b.name)});
+  return list;
+}
+
+function arrows(table,s){table.querySelectorAll('th').forEach(th=>{th.querySelector('.ar')?.remove();if(th.dataset.k===s.k){th.append(el('span','ar',s.dir<0?'▼':'▲'))}})}
+
+function renderList(){
+  const s=st(); const list=buildList(); const tb=$('#destTable tbody'); tb.innerHTML='';
+  $('#destCount').textContent=`${f0(list.length)} shown`;
+  arrows($('#destTable'),s.sort);
+  if(!list.length){const tr=el('tr');const td=el('td','empty',mode==='dest'?'No destinations match':mode==='supp'?'No vendors match':'No customers match');td.colSpan=8;tr.append(td);tb.append(tr)}
+  if(!s.sel||!list.some(o=>o.name===s.sel))s.sel=list[0]?.name||null;
+  const frag=document.createDocumentFragment();
+  for(const o of list){
+    const tr=el('tr'); tr.dataset.k=o.name; if(o.name===s.sel)tr.className='sel';
+    const td=el('td','dest',o.name); td.title=o.name; tr.append(td);
+    tr.append(el('td','n',o.nc||'–'));
+    tr.append(el('td','n'+(o.min?'':' zero'),o.min?f0(o.min):'0'));
+    tr.append(el('td','n'+(o.asr?'':' zero'),fpct(o.asr)));
+    if(mode==='dest'){tr.append(el('td','n'+(o.acd?'':' zero'),o.acd?f2(o.acd):'–'));
+      tr.append(el('td','n'+(o.sell==null?' zero':''),fr(o.sell)),el('td','n'+(o.buy==null?' zero':''),fr(o.buy)))}
+    if(mode!=='dest')tr.append(el('td','n'+(o.rc?'':' zero'),f0(o.rc)));
+    tr.append(el('td','n '+(sgn(o.pl)||'zero'),f0(o.pl)));
+    frag.append(tr);
+  }
+  tb.append(frag);
+  renderDetail();
+}
+
+const NUMCOLS=[['price','Rate'],['att','Attempts'],['conn','Conn.'],['min','Minutes'],['asr','ASR %'],['acd','ACD'],['rev','Rev. price'],['profit','Profit %'],['revenue','Revenue'],['cost','Cost'],['pl','Profit']];
+function cell(r,k){
+  switch(k){
+    case 'p':return r.p; case 'd':return r.d; case 'price':return fp(r.price); case 'rev':return fp(r.rev);
+    case 'att':case 'conn':return f0(r[k]); case 'min':return f2(r.min);
+    case 'asr':return r.asr==null?'–':r.asr; case 'acd':return f2(r.acd);
+    case 'profit':return r.profit==null?'–':f2(r.profit); case 'revenue':case 'cost':case 'pl':return f2(r[k]);
+  }
+}
+function rowTable(rs,s,firstKey,firstLabel,totalLabel){
+  const cols=[[firstKey,firstLabel,0]].concat(NUMCOLS.map(c=>[c[0],c[1],1]));
+  const wrap=el('div','tblwrap'); const t=el('table'); const th=el('thead'); const hr=el('tr');
+  for(const [k,l,n] of cols){const h=el('th',n?'n':'',l);h.dataset.k=k;h.onclick=()=>{s.dir=s.k===k?-s.dir:(n?-1:1);s.k=k;renderDetail()};hr.append(h)}
+  th.append(hr);t.append(th);
+  const g=(r,k)=>r[k];
+  const sorted=rs.slice().sort((a,b)=>{const x=g(a,s.k),y=g(b,s.k);if(typeof x==='string')return s.dir*cmpName(x,y);return s.dir*((x??-1)-(y??-1))});
+  const tb=el('tbody');
+  for(const r of sorted){const tr=el('tr');for(const [k,,n] of cols){const v=cell(r,k);const c=el('td',n?'n':(k==='d'?'dest':''),v);if(k==='d')c.title=v;if(k==='profit'&&r.profit!=null)c.classList.add(r.profit<0?'neg':r.profit>0?'pos':'zero');if(k==='pl'&&sgn(r.pl))c.classList.add(sgn(r.pl));if(n&&(v==='–'||v==='0'||v==='0.00'))c.classList.add('zero');tr.append(c)}tb.append(tr)}
+  const a=agg(rs); const tr=el('tr'); tr.style.fontWeight='600';
+  const tot={[firstKey]:totalLabel,price:'',att:f0(a.att),conn:f0(a.conn),min:f2(a.min),asr:fpct(asrOf(a)),acd:f2(acdOf(a)),rev:'',profit:mPct(a)==null?'':f2(mPct(a)),revenue:f2(a.revenue),cost:f2(a.cost),pl:f2(a.pl)};
+  for(const [k,,n] of cols){const c=el('td',n?'n':'',tot[k]);if((k==='pl'||k==='profit')&&sgn(a.pl))c.classList.add(sgn(a.pl));c.style.background='var(--surface2)';c.style.position='sticky';c.style.bottom='0';tr.append(c)}
+  tb.append(tr);
+  t.append(tb);arrows(t,s);wrap.append(t);return wrap;
+}
+
+function barChart(rs,key){
+  const box=el('div','chart'); const byK=new Map();
+  for(const r of rs){const n=r[key];const o=byK.get(n)||{p:n,min:0,att:0,conn:0};o.min+=r.min;o.att+=r.att;o.conn+=r.conn;byK.set(n,o)}
+  let data=[...byK.values()].sort((a,b)=>b.min-a.min||b.att-a.att);
+  const metric=data.some(d=>d.min>0)?'min':'att';
+  const MAX=15;
+  if(data.length>MAX){const rest=data.slice(MAX-1);const other={p:`Other (${rest.length})`,min:0,att:0,conn:0,other:true};rest.forEach(d=>{other.min+=d.min;other.att+=d.att;other.conn+=d.conn});data=data.slice(0,MAX-1).concat(other)}
+  const W=Math.max(300,(document.getElementById('detail').clientWidth||600)-30);
+  const lw=Math.min(key==='d'?230:170,W*0.38), rw=70, bh=18, gap=8, H=data.length*(bh+gap)+4;
+  const mx=Math.max(1,...data.map(d=>d[metric]));
+  const ns='http://www.w3.org/2000/svg'; const svg=document.createElementNS(ns,'svg'); svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('height',H);
+  const tip=$('#tip');
+  data.forEach((d,i)=>{
+    const y=i*(bh+gap)+2; const g=document.createElementNS(ns,'g');
+    const lab=document.createElementNS(ns,'text'); lab.setAttribute('x',lw-8);lab.setAttribute('y',y+bh/2+4);lab.setAttribute('text-anchor','end');
+    let name=d.p; const maxCh=Math.floor(lw/6.6); if(name.length>maxCh)name=name.slice(0,maxCh-1)+'…'; lab.textContent=name; g.append(lab);
+    const bw=Math.max(d[metric]>0?3:0,(W-lw-rw)*d[metric]/mx);
+    const b=document.createElementNS(ns,'rect'); b.setAttribute('x',lw);b.setAttribute('y',y);b.setAttribute('width',bw);b.setAttribute('height',bh);b.setAttribute('rx',4);
+    b.setAttribute('fill',d.other?'var(--bar2)':'var(--bar)'); g.append(b);
+    const v=document.createElementNS(ns,'text'); v.setAttribute('x',lw+bw+6);v.setAttribute('y',y+bh/2+4); v.textContent=f0(d[metric]); g.append(v);
+    const hit=document.createElementNS(ns,'rect'); hit.setAttribute('x',0);hit.setAttribute('y',y-gap/2);hit.setAttribute('width',W);hit.setAttribute('height',bh+gap);hit.setAttribute('fill','transparent'); g.append(hit);
+    hit.addEventListener('pointermove',e=>{
+      tip.innerHTML='';tip.append(el('b',null,d.p),el('div',null,`Minutes ${f2(d.min)}`),el('div',null,`Attempts ${f0(d.att)} · Connected ${f0(d.conn)}`),el('div',null,`ASR ${fpct(asrOf(d))} · ACD ${f2(acdOf(d))}`));
+      tip.style.opacity=1; tip.style.position='fixed'; const tw=tip.offsetWidth; let x=e.clientX+14; if(x+tw>innerWidth-8)x=e.clientX-tw-14; tip.style.left=x+'px'; tip.style.top=(e.clientY+12)+'px';
+      b.setAttribute('opacity',.8);
+    });
+    hit.addEventListener('pointerleave',()=>{tip.style.opacity=0;b.setAttribute('opacity',1)});
+    svg.append(g);
+  });
+  box.append(svg);
+  return {box,metric};
+}
+
+function toCSV(a,b,labA,labB){
+  const h=['Destination','Role','Partner','Rate','Attempts','Connected','Minutes','ASR(%)','ACD','Reverse price','Profit(%)','Revenue','Cost','Profit'];
+  const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const line=(r,role)=>[r.d,role,r.p,r.price,r.att,r.conn,r.min,r.asr??'',r.acd??'',r.rev??'',r.profit??'',r.revenue.toFixed(4),r.cost.toFixed(4),r.pl.toFixed(4)].map(q).join(',');
+  return [h.join(',')].concat(a.map(r=>line(r,labA)),b.map(r=>line(r,labB))).join('\n');
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,1800)}
+
+function tableCard(title,sub,rs,s,fk,fl,tot,emptyMsg){
+  const c=el('div','card'); const h=el('div','hd'); const h2=el('h2',null,title); h2.append(el('span','pill',rs.length+' rows')); h.append(h2,el('span','muted',sub));
+  c.append(h, rs.length?rowTable(rs,s,fk,fl,tot):el('div','empty',emptyMsg)); return c;
+}
+
+function header(title,subtitle,a,b){
+  const head=el('div','card dh');
+  const top=el('div');top.style.cssText='display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start';
+  const tl=el('div'); tl.append(el('div','t',title), el('div','muted',subtitle));
+  const cp=el('button','btn','Copy rows as CSV'); cp.onclick=()=>{navigator.clipboard.writeText(toCSV(a,b,'Customer','Vendor')).then(()=>toast('Copied — paste into Excel'),()=>toast('Copy was blocked by the browser'))};
+  top.append(tl,cp); head.append(top); return head;
+}
+
+function renderDetail(){
+  const box=$('#detail'); box.innerHTML=''; const s=st();
+  if(!s.sel){box.append(el('div','card empty',mode==='dest'?'Pick a destination on the left':mode==='supp'?'Pick a vendor on the left':'Pick a customer on the left'));return}
+  if(mode==='dest'){
+    let cs=rows.filter(r=>r.d===s.sel&&r.cust), ss=rows.filter(r=>r.d===s.sel&&!r.cust);
+    if(onlyConn){cs=cs.filter(r=>r.conn>0);ss=ss.filter(r=>r.conn>0)}
+    const ca=agg(cs), sa=agg(ss);
+    const head=header(s.sel,country(s.sel),cs,ss); const k=el('div','dkpis');
+    kpi(k,'Customers',String(new Set(cs.map(r=>r.p)).size));
+    kpi(k,'Cust. attempts',f0(ca.att)); kpi(k,'Cust. connected',f0(ca.conn)); kpi(k,'Cust. minutes',f2(ca.min));
+    kpi(k,'Cust. ASR',fpct(asrOf(ca))); kpi(k,'Cust. ACD',f2(acdOf(ca)));
+    kpi(k,'Vendors',String(new Set(ss.map(r=>r.p)).size),`${f2(sa.min)} min`);
+    kpi(k,'Revenue',f2(ca.revenue),'customer side'); kpi(k,'Cost',f2(ca.cost),'customer side');
+    kpi(k,'Profit',f2(ca.pl),mPct(ca)==null?'':`${f2(mPct(ca))}% on cost`,sgn(ca.pl));
+    head.append(k); box.append(head);
+    {const tc=trendCard('dest',s.sel,null,'customer side');if(tc)box.append(tc)}
+    if(cs.length){const c=el('div','card');const {box:ch,metric}=barChart(cs,'p');const hd=el('div','hd');
+      hd.append(el('h2',null,metric==='min'?'Customer minutes on this destination':'Customer attempts on this destination'),el('span','muted',metric==='min'?'by customer, top 15':'no connected minutes — showing attempts'));c.append(hd,ch);box.append(c)}
+    box.append(tableCard('Customers sending traffic','Originated · click a column to sort',cs,ts.a,'p','Partner','Total customers','No customer traffic on this destination'));
+    box.append(tableCard('Vendors terminating','Terminated',ss,ts.b,'p','Partner','Total vendors','No vendor traffic on this destination'));
+  }else if(mode==='supp'){
+    let ss=rows.filter(r=>r.p===s.sel&&!r.cust), cs=rows.filter(r=>r.p===s.sel&&r.cust);
+    if(s.country){cs=cs.filter(r=>country(r.d)===s.country);ss=ss.filter(r=>country(r.d)===s.country)}
+    if(onlyConn){cs=cs.filter(r=>r.conn>0);ss=ss.filter(r=>r.conn>0)}
+    const sa=agg(ss);
+    const head=header(s.sel,'Vendor'+(cs.length?' · also a customer':'')+(s.country?` · ${s.country} only`:''),cs,ss); const k=el('div','dkpis');
+    kpi(k,'Destinations',String(new Set(ss.map(r=>r.d)).size));
+    kpi(k,'Attempts',f0(sa.att)); kpi(k,'Connected',f0(sa.conn)); kpi(k,'Minutes',f2(sa.min));
+    kpi(k,'ASR',fpct(asrOf(sa))); kpi(k,'ACD',f2(acdOf(sa)));
+    kpi(k,'Revenue',f2(sa.revenue)); kpi(k,'Cost',f2(sa.cost));
+    kpi(k,'Profit',f2(sa.pl),mPct(sa)==null?'':`${f2(mPct(sa))}% on cost`,sgn(sa.pl));
+    head.append(k); box.append(head);
+    {const tc=trendCard('supp',s.sel,s.country?(r=>country(r.d)===s.country):null,s.country?s.country+' only':'');if(tc)box.append(tc)}
+    if(ss.length){const c=el('div','card');const {box:ch,metric}=barChart(ss,'d');const hd=el('div','hd');
+      hd.append(el('h2',null,metric==='min'?'Minutes by destination':'Attempts by destination'),el('span','muted',metric==='min'?'top 15':'no connected minutes — showing attempts'));c.append(hd,ch);box.append(c)}
+    box.append(tableCard('Destinations this vendor terminates','Terminated · click a column to sort',ss,ts.b,'d','Destination','Total','No vendor traffic for this partner'));
+    if(cs.length)box.append(tableCard('Same partner as customer','Originated',cs,ts.a,'d','Destination','Total',''));
+  }else{
+    let cs=rows.filter(r=>r.p===s.sel&&r.cust), ss=rows.filter(r=>r.p===s.sel&&!r.cust);
+    if(s.country){cs=cs.filter(r=>country(r.d)===s.country);ss=ss.filter(r=>country(r.d)===s.country)}
+    if(onlyConn){cs=cs.filter(r=>r.conn>0);ss=ss.filter(r=>r.conn>0)}
+    const ca=agg(cs);
+    const head=header(s.sel,'Customer'+(ss.length?' · also a vendor':'')+(s.country?` · ${s.country} only`:''),cs,ss); const k=el('div','dkpis');
+    kpi(k,'Destinations',String(new Set(cs.map(r=>r.d)).size));
+    kpi(k,'Attempts',f0(ca.att)); kpi(k,'Connected',f0(ca.conn)); kpi(k,'Minutes',f2(ca.min));
+    kpi(k,'ASR',fpct(asrOf(ca))); kpi(k,'ACD',f2(acdOf(ca)));
+    kpi(k,'Revenue',f2(ca.revenue)); kpi(k,'Cost',f2(ca.cost));
+    kpi(k,'Profit',f2(ca.pl),mPct(ca)==null?'':`${f2(mPct(ca))}% on cost`,sgn(ca.pl));
+    head.append(k); box.append(head);
+    {const tc=trendCard('cust',s.sel,s.country?(r=>country(r.d)===s.country):null,s.country?s.country+' only':'');if(tc)box.append(tc)}
+    if(cs.length){const c=el('div','card');const {box:ch,metric}=barChart(cs,'d');const hd=el('div','hd');
+      hd.append(el('h2',null,metric==='min'?'Minutes by destination':'Attempts by destination'),el('span','muted',metric==='min'?'top 15':'no connected minutes — showing attempts'));c.append(hd,ch);box.append(c)}
+    box.append(tableCard('Destinations this customer sends','Originated · click a column to sort',cs,ts.a,'d','Destination','Total','No customer traffic for this partner'));
+    if(ss.length)box.append(tableCard('Same partner as vendor','Terminated',ss,ts.b,'d','Destination','Total',''));
+  }
+}
+
+buildPeriodSelect();
+$('#month').onchange=e=>{period=e.target.value;applyPeriod();topKpis();if(mode!=='ana')setupMode()};
+// events
+fillSelect($('#country'),'All countries',countries);
+let qt; $('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{st().q=e.target.value;renderList()},120)});
+$('#country').onchange=e=>{st().country=e.target.value;renderList()};
+$('#partner').onchange=e=>{st().other=e.target.value;renderList()};
+$('#activeSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#activeSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));onlyConn=b.dataset.v==='conn';renderList()};
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.m===mode)return;mode=b.dataset.m;setupMode()};
+$('#destTable thead').onclick=e=>{const th=e.target.closest('th');if(!th)return;const s=st().sort;const k=th.dataset.k;s.dir=s.k===k?-s.dir:(k==='name'?1:-1);s.k=k;renderList()};
+$('#destTable tbody').onclick=e=>{const tr=e.target.closest('tr');if(!tr||!tr.dataset.k)return;st().sel=tr.dataset.k;document.querySelectorAll('#destTable tr.sel').forEach(x=>x.classList.remove('sel'));tr.classList.add('sel');renderDetail();if(innerWidth<=980)$('#detail').scrollIntoView({behavior:'smooth'})};
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(mode!=='ana')renderDetail()},150)});
+addEventListener('hashchange',()=>{const m=modeFromHash();if(m!==mode){mode=m;setupMode()}});
+
+applyPeriod();
+topKpis();
+mode=modeFromHash();
+setupMode();
+})();
+</script>
+<script>
+// ---------- app-only: Data & updates panel (shown only inside the Mac app) ----------
+(function(){
+  const api=window.appApi; if(!api)return;
+  const $=s=>document.querySelector(s);
+  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+  const btn=el('button','btn','Data & updates');btn.id='apBtn';
+  const hdr=document.querySelector('header');hdr.append(btn);
+  const ST={ok:['Loaded','up'],warning:['Loaded – totals differ','down'],'needs-date':['Needs a date','down'],overlap:['Skipped – days already loaded','down'],error:['Could not read','down'],removed:['Removed','down']};
+  async function render(){
+    const i=await api.info();
+    $('#apFolder').textContent=i.folder;
+    $('#apRepo').value=i.github.repo||'';
+    $('#apVer').textContent=`App ${i.shellVersion} · dashboard ${i.uiVersion}`;
+    const tb=$('#apImports tbody');tb.innerHTML='';
+    const files=Object.entries(i.imports).sort((a,b)=>(b[1].at||'').localeCompare(a[1].at||''));
+    if(!files.length){const tr=el('tr');const td=el('td','muted','No files yet — drop a daily report into the folder.');td.colSpan=4;tr.append(td);tb.append(tr)}
+    for(const [f,r] of files){
+      const tr=el('tr');const n=el('td','dest',f);n.title=f+(r.message?'\n'+r.message:'');tr.append(n);
+      const dtd=el('td');const a=el('input');a.type='date';a.value=r.from||'';const b=el('input');b.type='date';b.value=r.to&&r.to!==r.from?r.to:'';b.title='Last day (only for a file covering several days)';
+      dtd.append(a,el('span','muted',' – '),b);tr.append(dtd);
+      const [lab,cls]=ST[r.status]||[r.status,''];const s=el('td');s.append(el('span','flag '+cls,lab));if(r.message&&r.status!=='ok')s.append(el('div','muted',r.message));tr.append(s);
+      const act=el('td');const ap=el('button','btn','Apply date');ap.onclick=async()=>{ap.disabled=true;await api.setDates(f,a.value,b.value||a.value);};act.append(ap);tr.append(act);
+      tb.append(tr);
+    }
+    const pb=$('#apPeriods tbody');pb.innerHTML='';
+    i.periods.slice().reverse().forEach(p=>{const tr=el('tr');tr.append(el('td',null,p.from===p.to?p.from:p.from+' → '+p.to),el('td','muted',p.source||'(included)'));
+      const td=el('td');const rm=el('button','btn','Remove');rm.onclick=async()=>{if(rm.dataset.sure){await api.removePeriod(p.id)}else{rm.dataset.sure=1;rm.textContent='Click again to remove'}};td.append(rm);tr.append(td);pb.append(tr)});
+  }
+  function showUpd(r){
+    const t=$('#apUpd');t.innerHTML='';
+    if(!r)return;
+    if(r.status==='not-configured')t.textContent='Enter your GitHub repository (username/name) to receive updates.';
+    else if(r.status==='error')t.textContent='Could not check: '+r.message;
+    else if(r.status==='updated')t.textContent=`Dashboard updated to ${r.latest}.`+(r.notes?' '+r.notes:'');
+    else t.textContent=`Up to date (dashboard ${r.current}).`;
+    if(r.shellUpdate){const a=el('a',null,` A new app version ${r.shellUpdate.version} is available — download it`);a.href='#';a.onclick=e=>{e.preventDefault();api.openUrl(r.shellUpdate.url)};t.append(a)}
+  }
+  btn.onclick=()=>{$('#appPanel').hidden=false;render()};
+  $('#apClose').onclick=()=>{$('#appPanel').hidden=true};
+  $('#appPanel').onclick=e=>{if(e.target.id==='appPanel')$('#appPanel').hidden=true};
+  $('#apChoose').onclick=async()=>{await api.chooseFolder();render()};
+  $('#apOpen').onclick=()=>api.openFolder();
+  $('#apScan').onclick=async()=>{await api.rescan();render()};
+  $('#apSaveRepo').onclick=async()=>{await api.setGithub($('#apRepo').value,'main');$('#apUpd').textContent='Saved.'};
+  $('#apCheck').onclick=async()=>{$('#apUpd').textContent='Checking…';await api.setGithub($('#apRepo').value,'main');showUpd(await api.checkUpdates())};
+  // new data → reload, keeping the open tab; reopen the panel if it was open
+  api.onDataChanged(()=>{try{sessionStorage.setItem('apOpen',$('#appPanel').hidden?'':'1')}catch(e){}location.reload()});
+  try{if(sessionStorage.getItem('apOpen')){sessionStorage.removeItem('apOpen');$('#appPanel').hidden=false;render()}}catch(e){}
+  api.onUpdate(r=>{const b=$('#apBanner');b.hidden=false;b.textContent=r.status==='updated'?`Dashboard updated to version ${r.latest}.`:`A new app version ${r.shellUpdate.version} is available — open “Data & updates”.`;setTimeout(()=>b.hidden=true,8000)});
+})();
+</script>
+</body>
+</html>
