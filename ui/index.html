@@ -71,7 +71,8 @@ input[type=search]{flex:1 1 220px}
 .seg button.on{background:var(--accentSoft);color:var(--accent);font-weight:600}
 .btn{font:inherit;font-size:13px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 11px;cursor:pointer}
 .btn:hover{border-color:var(--accent)}
-.grid{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16px;align-items:start}
+.grid{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16px;align-items:stretch}
+.grid>.detail{align-self:start}
 .grid.wide{grid-template-columns:minmax(300px,490px) minmax(0,1fr)}
 #destTable th:last-child,#destTable td:last-child{padding-right:12px}
 .grid.wide #destTable td.dest{max-width:118px;white-space:normal;overflow:visible;line-height:1.25}
@@ -80,8 +81,10 @@ input[type=search]{flex:1 1 220px}
 .card h2{font-size:14px;margin:0;font-weight:600}
 .card .hd{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .muted{color:var(--ink3);font-size:12px}
-.listwrap{max-height:calc(100vh - 250px);min-height:360px;overflow:auto}
-@media (max-width:980px){.listwrap{max-height:420px}}
+/* the list fills the height of the detail column; contain:size keeps its own length from stretching the row */
+.listcard{display:flex;flex-direction:column;min-height:480px}
+.listwrap{flex:1 1 0;min-height:0;overflow:auto;contain:size}
+@media (max-width:980px){.listcard{min-height:0}.listwrap{flex:none;height:420px}}
 table{border-collapse:collapse;width:100%}
 th,td{padding:6px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
 th{position:sticky;top:0;background:var(--surface2);font-size:11.5px;font-weight:600;color:var(--ink2);cursor:pointer;user-select:none;z-index:1}
@@ -139,7 +142,7 @@ td.dest{max-width:220px;overflow:hidden;text-overflow:ellipsis}
   </div>
 
   <div class="grid">
-    <div class="card">
+    <div class="card listcard">
       <div class="hd"><h2 id="listTitle">Destinations</h2><span class="muted" id="destCount"></span></div>
       <div class="listwrap">
         <table id="destTable">
