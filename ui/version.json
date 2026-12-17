@@ -1,6 +1,6 @@
 {
-  "ui": "1.0.7",
+  "ui": "1.0.8",
   "shell": "1.0.0",
-  "notes": "Destinations: vendors that book the same traffic under another label of the country (or under the customer's 'Unknown') are now matched in, so vendor minutes add up to customer minutes.",
+  "notes": "Export button on the Destinations / Customers / Vendors list: downloads exactly what the list shows as an Excel file.",
   "minShell": "1.0.0"
 }
