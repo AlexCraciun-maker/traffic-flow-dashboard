@@ -398,7 +398,7 @@ function defaultCompare(){
   AN.b=cover>=0?'avg:'+cover:baselineOptions().find(o=>o.v!==AN.a)?.v;
 }
 function groupBy(rs,keyFn){const m=new Map();for(const r of rs){const k=keyFn(r);let a=m.get(k);if(!a){a={att:0,conn:0,min:0,revenue:0,cost:0,pl:0};m.set(k,a)}a.att+=r.att;a.conn+=r.conn;a.min+=r.min;a.revenue+=r.revenue;a.cost+=r.cost;a.pl+=r.pl}return m}
-function compare(A,B,keyFn,filter){
+function compare(A,B,keyFn,filter,withFas){
   const ma=groupBy(A.filter(filter),keyFn),mb=groupBy(B.filter(filter),keyFn),out=[];
   const z={att:0,conn:0,min:0,revenue:0,cost:0,pl:0};
   for(const k of new Set([...ma.keys(),...mb.keys()])){
@@ -408,7 +408,7 @@ function compare(A,B,keyFn,filter){
     const big=Math.max(a.min,b.min)>=AN.minMin;
     const flags=[];
     // ASR up + ACD down together: typical of FAS / CC / generated traffic
-    const fas=asrA!=null&&asrB!=null&&acdA!=null&&acdB&&a.att>=200&&b.att>=200&&a.conn>=50&&b.conn>=50
+    const fas=!!withFas&&asrA!=null&&asrB!=null&&acdA!=null&&acdB&&a.att>=200&&b.att>=200&&a.conn>=50&&b.conn>=50
       &&asrA-asrB>=AN.fasAsr&&(acdB-acdA)/acdB*100>=AN.fasAcd;
     if(fas)flags.push([`FAS? ASR +${Math.round(asrA-asrB)} pts, ACD −${Math.round((acdB-acdA)/acdB*100)}%`,'fas']);
     if(big){
@@ -518,10 +518,10 @@ function renderAna(){
   cmpK('Revenue',ca.revenue,cb.revenue,f0);cmpK('Profit',ca.pl,cb.pl,f0);
   hc.append(k);box.append(hc);
   const isC=r=>r.cust,isV=r=>!r.cust;
-  const dl=compare(A.rows,B.rows,r=>r.d,isC),cl=compare(A.rows,B.rows,r=>r.p,isC),vl=compare(A.rows,B.rows,r=>r.p,isV);
+  const dl=compare(A.rows,B.rows,r=>r.d,isC,true),cl=compare(A.rows,B.rows,r=>r.p,isC),vl=compare(A.rows,B.rows,r=>r.p,isV); // FAS check: destinations only
   const sum=el('div','card dh');const cnt=(l)=>{const m={};l.forEach(x=>x.flags.forEach(([t])=>{const key=t.split(' ')[0]==='Now'?'Loss':t.split(' ')[0];m[key]=(m[key]||0)+1}));return m};
   const all={};[dl,cl,vl].forEach(l=>Object.entries(cnt(l)).forEach(([a,b])=>all[a]=(all[a]||0)+b));
-  sum.append(el('div','muted',`Flags: volume change ≥ ${AN.thr}% where either side has ≥ ${f0(AN.minMin)} minutes; ASR down ≥ 5 pts; ACD down ≥ 25%; profit turning negative; FAS? = ASR up ≥ ${AN.fasAsr} pts and ACD down ≥ ${AN.fasAcd}% at the same time (at least 200 attempts and 50 connected calls on both days).`));
+  sum.append(el('div','muted',`Flags: volume change ≥ ${AN.thr}% where either side has ≥ ${f0(AN.minMin)} minutes; ASR down ≥ 5 pts; ACD down ≥ 25%; profit turning negative; FAS? (destinations only) = ASR up ≥ ${AN.fasAsr} pts and ACD down ≥ ${AN.fasAcd}% at the same time (at least 200 attempts and 50 connected calls on both days).`));
   const chips=el('div');chips.style.marginTop='8px';Object.entries(all).forEach(([a,b])=>chips.append(el('span','flag '+(['Up','New'].includes(a)?'up':a==='FAS?'?'fas':'down'),`${a}: ${b}`)));if(!Object.keys(all).length)chips.append(el('span','muted','No flags at these thresholds.'));sum.append(chips);box.append(sum);
   box.append(fasCard(dl,A.rows,B.rows));
   // sub-pages: pick which breakdown to see

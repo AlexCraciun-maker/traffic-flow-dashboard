@@ -1,6 +1,6 @@
 {
-  "ui": "1.0.3",
+  "ui": "1.0.4",
   "shell": "1.0.0",
-  "notes": "Analytics: Destinations, Customers and Vendors are now separate sub-pages, each with its own Flagged only / All switch; the FAS list is titled 'Possible FAS / CC / generated traffic'.",
+  "notes": "Analytics: the FAS / CC / generated traffic check now applies to destinations only, not to customers or vendors.",
   "minShell": "1.0.0"
 }
