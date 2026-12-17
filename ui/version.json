@@ -1,6 +1,6 @@
 {
-  "ui": "1.0.2",
+  "ui": "1.0.3",
   "shell": "1.0.0",
-  "notes": "Analytics: new 'Possible FAS / generated traffic' list and FAS? flag \u2014 destinations where ASR rises and ACD falls at the same time, with the main customers and vendors carrying the traffic.",
+  "notes": "Analytics: Destinations, Customers and Vendors are now separate sub-pages, each with its own Flagged only / All switch; the FAS list is titled 'Possible FAS / CC / generated traffic'.",
   "minShell": "1.0.0"
 }

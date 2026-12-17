@@ -40,6 +40,12 @@ h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
 #apBtn{margin-left:8px}
 .ap-banner{position:fixed;top:12px;right:12px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;z-index:30}
 .numin{width:80px}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 -4px}
+.subtabs button{font:inherit;font-size:13.5px;font-weight:500;border:1px solid var(--line2);background:var(--surface);color:var(--ink2);padding:7px 14px;border-radius:99px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.subtabs button:hover{border-color:var(--accent);color:var(--ink)}
+.subtabs button.on{background:var(--accentSoft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.subtabs .pill{margin-left:0}
+.hd-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 td.who{white-space:normal;min-width:220px;max-width:340px;font-size:12px;color:var(--ink2)}
 .fas-note{padding:8px 14px 12px}
 #fas-card .hd h2 .pill{background:#fdf0d5;color:#8a5300}
@@ -364,7 +370,12 @@ function trendCard(kind,name,extra,sub){
   const c=el('div','card');const p=trendPanel(kind,name,null,e.i,extra,e.note||sub);p.style.background='var(--surface)';c.append(p);return c;
 }
 // ---------- analytics ----------
-const AN={a:null,b:null,thr:30,minMin:500,fasAsr:5,fasAcd:20,show:'flag',sort:{k:'abs',dir:-1}};
+const AN={a:null,b:null,thr:30,minMin:500,fasAsr:5,fasAcd:20,sub:'dest',
+  showBy:{dest:'flag',cust:'flag',supp:'flag'},
+  sortBy:{dest:{k:'abs',dir:-1},cust:{k:'abs',dir:-1},supp:{k:'abs',dir:-1}}};
+// remember the chosen sub-page and Flagged/All per sub-page (this browser / this Mac only)
+try{const s=JSON.parse(localStorage.getItem('tfd.ana')||'{}');if(['dest','cust','supp'].includes(s.sub))AN.sub=s.sub;if(s.showBy)for(const k of ['dest','cust','supp'])if(['flag','all'].includes(s.showBy[k]))AN.showBy[k]=s.showBy[k]}catch(e){}
+function saveAnaPrefs(){try{localStorage.setItem('tfd.ana',JSON.stringify({sub:AN.sub,showBy:AN.showBy}))}catch(e){}}
 function baselineOptions(){
   const opts=[];
   dayIdx.slice().reverse().forEach(i=>opts.push({v:'d:'+i,t:`${PER[i].dow} ${PER[i].label}`}));
@@ -417,11 +428,15 @@ function fmtDp(v){return v===Infinity?'new':isFinite(v)?(v>0?'+':'')+v.toFixed(M
 AN.open=null;
 function anaTable(title,sub,list,firstLabel,jump,kind){
   const c=el('div','card');const h=el('div','hd');const h2=el('h2',null,title);
-  const fl=list.filter(x=>x.flags.length);h2.append(el('span','pill',fl.length+' flagged'));h.append(h2,el('span','muted',sub));c.append(h);
-  let L=AN.show==='flag'?fl:list.filter(x=>x.a.min||x.b.min||x.a.att||x.b.att);
-  const S=AN.sort;const val=(x,k)=>k==='abs'?Math.abs(x.d):k==='name'?x.k:k==='dp'?(isFinite(x.dp)?x.dp:1e9):k==='a'?x.a.min:k==='b'?x.b.min:k==='d'?x.d:k==='pla'?x.a.pl:x.b.pl;
+  const fl=list.filter(x=>x.flags.length);h2.append(el('span','pill',fl.length+' flagged'));
+  const show=AN.showBy[kind];
+  const seg=el('div','seg');[['flag','Flagged only'],['all','All']].forEach(([v,tx])=>{const b=el('button',show===v?'on':'',tx);b.onclick=()=>{AN.showBy[kind]=v;saveAnaPrefs();const y=window.scrollY;renderAna();window.scrollTo(0,y)};seg.append(b)});
+  const right=el('div','hd-right');right.append(el('span','muted',sub),seg);
+  h.append(h2,right);c.append(h);
+  let L=show==='flag'?fl:list.filter(x=>x.a.min||x.b.min||x.a.att||x.b.att);
+  const S=AN.sortBy[kind];const val=(x,k)=>k==='abs'?Math.abs(x.d):k==='name'?x.k:k==='dp'?(isFinite(x.dp)?x.dp:1e9):k==='a'?x.a.min:k==='b'?x.b.min:k==='d'?x.d:k==='pla'?x.a.pl:x.b.pl;
   L.sort((x,y)=>{const p=val(x,S.k),q=val(y,S.k);return typeof p==='string'?S.dir*cmpName(p,q):S.dir*(p-q)});
-  if(!L.length){c.append(el('div','empty',AN.show==='flag'?'Nothing flagged at these thresholds':'No traffic'));return c}
+  if(!L.length){c.append(el('div','empty',show==='flag'?'Nothing flagged at these thresholds':'No traffic'));return c}
   const more=L.length>300;L=L.slice(0,300);
   const w=el('div','tblwrap');const t=el('table');const hr=el('tr');
   const cols=[['name',firstLabel,0],['b','Min '+AN.lb,1],['a','Min '+AN.la,1],['d','Δ min',1],['dp','Δ %',1],['x','ASR',1],['y','ACD',1],['plb','Profit '+AN.lb,1],['pla','Profit '+AN.la,1],['f','Flags',0]];
@@ -453,7 +468,7 @@ function fasScore(x){return (x.asrA-x.asrB)*((x.acdB-x.acdA)/x.acdB)*Math.sqrt(x
 function fasCard(dl,Arows,Brows){
   const c=el('div','card');c.id='fas-card';const h=el('div','hd');
   const L=dl.filter(x=>x.fas).sort((x,y)=>fasScore(y)-fasScore(x));
-  const h2=el('h2',null,'Possible FAS / generated traffic');h2.append(el('span','pill',L.length+' destination'+(L.length===1?'':'s')));
+  const h2=el('h2',null,'Possible FAS / CC / generated traffic');h2.append(el('span','pill',L.length+' destination'+(L.length===1?'':'s')));
   h.append(h2,el('span','muted',`ASR up ≥ ${AN.fasAsr} pts and ACD down ≥ ${AN.fasAcd}% vs ${AN.lb} · click a row for its last 7 days`));c.append(h);
   if(!L.length){c.append(el('div','empty','No destination shows ASR up and ACD down together at these thresholds.'));return c}
   const w=el('div','tblwrap');const t=el('table');const hr=el('tr');
@@ -487,10 +502,9 @@ function renderAna(){
   const lab=(t,n)=>{const l=el('label','period');l.append(el('span',null,t),n);return l};
   const thr=el('input');thr.type='number';thr.min=5;thr.step=5;thr.value=AN.thr;thr.className='numin';thr.onchange=()=>{AN.thr=Math.max(1,+thr.value||30);renderAna()};
   const mm=el('input');mm.type='number';mm.min=0;mm.step=100;mm.value=AN.minMin;mm.className='numin';mm.onchange=()=>{AN.minMin=Math.max(0,+mm.value||0);renderAna()};
-  const seg=el('div','seg');[['flag','Flagged only'],['all','All']].forEach(([v,t])=>{const b=el('button',AN.show===v?'on':'',t);b.onclick=()=>{AN.show=v;renderAna()};seg.append(b)});
   const fa=el('input');fa.type='number';fa.min=1;fa.step=1;fa.value=AN.fasAsr;fa.className='numin';fa.onchange=()=>{AN.fasAsr=Math.max(1,+fa.value||5);renderAna()};
   const fc=el('input');fc.type='number';fc.min=5;fc.step=5;fc.value=AN.fasAcd;fc.className='numin';fc.onchange=()=>{AN.fasAcd=Math.max(1,+fc.value||20);renderAna()};
-  ctl.append(lab('Compare',sa),lab('against',sb),lab('Flag change ≥ %',thr),lab('Min. minutes',mm),lab('FAS: ASR up ≥ pts',fa),lab('and ACD down ≥ %',fc),seg);
+  ctl.append(lab('Compare',sa),lab('against',sb),lab('Flag change ≥ %',thr),lab('Min. minutes',mm),lab('FAS: ASR up ≥ pts',fa),lab('and ACD down ≥ %',fc));
   box.append(ctl);
   const A=anaSet(AN.a),B=anaSet(AN.b);AN.la=A.label.replace(/^\w{3} /,'').replace(/ \d{4}$/,'');AN.lb=B.label.startsWith('avg')?'avg':B.label.replace(/^\w{3} /,'').replace(/ \d{4}$/,'');
   if(AN.a===AN.b){box.append(el('div','card empty','Pick two different periods to compare.'));return}
@@ -510,9 +524,15 @@ function renderAna(){
   sum.append(el('div','muted',`Flags: volume change ≥ ${AN.thr}% where either side has ≥ ${f0(AN.minMin)} minutes; ASR down ≥ 5 pts; ACD down ≥ 25%; profit turning negative; FAS? = ASR up ≥ ${AN.fasAsr} pts and ACD down ≥ ${AN.fasAcd}% at the same time (at least 200 attempts and 50 connected calls on both days).`));
   const chips=el('div');chips.style.marginTop='8px';Object.entries(all).forEach(([a,b])=>chips.append(el('span','flag '+(['Up','New'].includes(a)?'up':a==='FAS?'?'fas':'down'),`${a}: ${b}`)));if(!Object.keys(all).length)chips.append(el('span','muted','No flags at these thresholds.'));sum.append(chips);box.append(sum);
   box.append(fasCard(dl,A.rows,B.rows));
-  box.append(anaTable('Destinations','customer traffic per destination · click a row for its last 7 days',dl,'Destination',n=>jumpTo('dest',n),'dest'));
-  box.append(anaTable('Customers','Originated · click a row for its last 7 days',cl,'Customer',n=>jumpTo('cust',n),'cust'));
-  box.append(anaTable('Vendors','Terminated · click a row for its last 7 days',vl,'Vendor',n=>jumpTo('supp',n),'supp'));
+  // sub-pages: pick which breakdown to see
+  const SUBS=[['dest','Destinations',dl],['cust','Customers',cl],['supp','Vendors',vl]];
+  const bar=el('div','subtabs');bar.id='ana-subtabs';
+  SUBS.forEach(([k,label,list])=>{const b=el('button',AN.sub===k?'on':'');b.dataset.k=k;b.append(document.createTextNode(label),el('span','pill',String(list.filter(x=>x.flags.length).length)));
+    b.onclick=()=>{if(AN.sub===k)return;AN.sub=k;saveAnaPrefs();const y=window.scrollY;renderAna();window.scrollTo(0,y)};bar.append(b)});
+  box.append(bar);
+  if(AN.sub==='dest')box.append(anaTable('Destinations','customer traffic per destination · click a row for its last 7 days',dl,'Destination',n=>jumpTo('dest',n),'dest'));
+  else if(AN.sub==='cust')box.append(anaTable('Customers','Originated · click a row for its last 7 days',cl,'Customer',n=>jumpTo('cust',n),'cust'));
+  else box.append(anaTable('Vendors','Terminated · click a row for its last 7 days',vl,'Vendor',n=>jumpTo('supp',n),'supp'));
 }
 const countries=[...new Set(D.map(country))].sort(cmpName);
 
