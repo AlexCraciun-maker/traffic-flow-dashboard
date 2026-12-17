@@ -1,6 +1,6 @@
 {
-  "ui": "1.0.1",
+  "ui": "1.0.2",
   "shell": "1.0.0",
-  "notes": "The left-hand list now runs the full height of the page, level with the tables on the right.",
+  "notes": "Analytics: new 'Possible FAS / generated traffic' list and FAS? flag \u2014 destinations where ASR rises and ACD falls at the same time, with the main customers and vendors carrying the traffic.",
   "minShell": "1.0.0"
 }

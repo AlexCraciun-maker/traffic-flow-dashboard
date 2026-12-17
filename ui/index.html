@@ -40,6 +40,9 @@ h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
 #apBtn{margin-left:8px}
 .ap-banner{position:fixed;top:12px;right:12px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;z-index:30}
 .numin{width:80px}
+td.who{white-space:normal;min-width:220px;max-width:340px;font-size:12px;color:var(--ink2)}
+.fas-note{padding:8px 14px 12px}
+#fas-card .hd h2 .pill{background:#fdf0d5;color:#8a5300}
 tr.open>td{background:var(--accentSoft)}
 tr.trend-row>td{padding:0;background:var(--surface2);white-space:normal}
 tr.trend-row:hover{background:none}
@@ -51,8 +54,8 @@ tr.trend-row:hover{background:none}
 .trend-tbl td:first-child{color:var(--ink2);font-weight:500}
 .trend-tbl .cur{font-weight:700;background:var(--accentSoft)}
 .flag{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;margin:1px 4px 1px 0;white-space:nowrap}
-.flag.up{background:#e3f1ea;color:#1d6b42}.flag.down{background:#fbe7e4;color:#a5311f}
-@media (prefers-color-scheme:dark){.flag.up{background:#183326;color:#7fd3a4}.flag.down{background:#3a1d19;color:#f2a193}}
+.flag.up{background:#e3f1ea;color:#1d6b42}.flag.fas{background:#fdf0d5;color:#8a5300}.flag.down{background:#fbe7e4;color:#a5311f}
+@media (prefers-color-scheme:dark){.flag.up{background:#183326;color:#7fd3a4}.flag.fas{background:#3a2c10;color:#f3c66b}.flag.down{background:#3a1d19;color:#f2a193}}
 [hidden]{display:none!important}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
@@ -361,7 +364,7 @@ function trendCard(kind,name,extra,sub){
   const c=el('div','card');const p=trendPanel(kind,name,null,e.i,extra,e.note||sub);p.style.background='var(--surface)';c.append(p);return c;
 }
 // ---------- analytics ----------
-const AN={a:null,b:null,thr:30,minMin:500,show:'flag',sort:{k:'abs',dir:-1}};
+const AN={a:null,b:null,thr:30,minMin:500,fasAsr:5,fasAcd:20,show:'flag',sort:{k:'abs',dir:-1}};
 function baselineOptions(){
   const opts=[];
   dayIdx.slice().reverse().forEach(i=>opts.push({v:'d:'+i,t:`${PER[i].dow} ${PER[i].label}`}));
@@ -393,16 +396,20 @@ function compare(A,B,keyFn,filter){
     const asrA=asrOf(a),asrB=asrOf(b),acdA=acdOf(a),acdB=acdOf(b);
     const big=Math.max(a.min,b.min)>=AN.minMin;
     const flags=[];
+    // ASR up + ACD down together: typical of FAS / CC / generated traffic
+    const fas=asrA!=null&&asrB!=null&&acdA!=null&&acdB&&a.att>=200&&b.att>=200&&a.conn>=50&&b.conn>=50
+      &&asrA-asrB>=AN.fasAsr&&(acdB-acdA)/acdB*100>=AN.fasAcd;
+    if(fas)flags.push([`FAS? ASR +${Math.round(asrA-asrB)} pts, ACD −${Math.round((acdB-acdA)/acdB*100)}%`,'fas']);
     if(big){
       if(b.min<1&&a.min>=AN.minMin)flags.push(['New','up']);
       else if(a.min<1&&b.min>=AN.minMin)flags.push(['Stopped','down']);
       else if(dp>=AN.thr)flags.push(['Up '+Math.round(dp)+'%','up']);
       else if(dp<=-AN.thr)flags.push(['Down '+Math.round(-dp)+'%','down']);
       if(asrA!=null&&asrB!=null&&a.att>=200&&b.att>=200&&asrB-asrA>=5)flags.push([`ASR −${Math.round(asrB-asrA)} pts`,'down']);
-      if(acdA!=null&&acdB&&a.conn>=50&&b.conn>=50&&(acdB-acdA)/acdB>=0.25)flags.push([`ACD −${Math.round((acdB-acdA)/acdB*100)}%`,'down']);
+      if(!fas&&acdA!=null&&acdB&&a.conn>=50&&b.conn>=50&&(acdB-acdA)/acdB>=0.25)flags.push([`ACD −${Math.round((acdB-acdA)/acdB*100)}%`,'down']);
       if(a.pl<-1&&b.pl>=0)flags.push(['Now loss-making','down']);
     }
-    out.push({k,a,b,d,dp,asrA,asrB,acdA,acdB,flags});
+    out.push({k,a,b,d,dp,asrA,asrB,acdA,acdB,flags,fas});
   }
   return out;
 }
@@ -437,6 +444,38 @@ function anaTable(title,sub,list,firstLabel,jump,kind){
   return c;
 }
 function jumpTo(m,name){ if(AN.a.startsWith('d:')){period=AN.a;$('#month').value=period;applyPeriod();topKpis()} mode=m; S[m].q='';S[m].country='';S[m].other='';S[m].sel=name; setupMode(); window.scrollTo({top:0}); }
+// ---------- possible FAS / generated traffic: ASR up and ACD down on the same destination ----------
+function topParties(rows,dest,cust){
+  const m=new Map();for(const r of rows){if(r.d!==dest||r.cust!==cust)continue;const o=m.get(r.p)||{p:r.p,conn:0,att:0,min:0};o.conn+=r.conn;o.att+=r.att;o.min+=r.min;m.set(r.p,o)}
+  return [...m.values()].filter(o=>o.conn>0).sort((x,y)=>y.conn-x.conn).slice(0,3);
+}
+function fasScore(x){return (x.asrA-x.asrB)*((x.acdB-x.acdA)/x.acdB)*Math.sqrt(x.a.conn)}
+function fasCard(dl,Arows,Brows){
+  const c=el('div','card');c.id='fas-card';const h=el('div','hd');
+  const L=dl.filter(x=>x.fas).sort((x,y)=>fasScore(y)-fasScore(x));
+  const h2=el('h2',null,'Possible FAS / generated traffic');h2.append(el('span','pill',L.length+' destination'+(L.length===1?'':'s')));
+  h.append(h2,el('span','muted',`ASR up ≥ ${AN.fasAsr} pts and ACD down ≥ ${AN.fasAcd}% vs ${AN.lb} · click a row for its last 7 days`));c.append(h);
+  if(!L.length){c.append(el('div','empty','No destination shows ASR up and ACD down together at these thresholds.'));return c}
+  const w=el('div','tblwrap');const t=el('table');const hr=el('tr');
+  [['Destination',0],['ASR',1],['ACD',1],['Attempts',1],['Connected',1],['Minutes',1],['Profit '+AN.la,1],['Main customers '+AN.la,0],['Main vendors '+AN.la,0]].forEach(([l,n])=>hr.append(el('th',n?'n':'',l)));
+  const th=el('thead');th.append(hr);t.append(th);const tb=el('tbody');
+  const who=list=>list.map(o=>`${o.p} (${f0(o.conn)} calls, ASR ${fpct(asrOf(o))}, ACD ${f2(acdOf(o))})`).join(' · ')||'–';
+  for(const x of L){
+    const tr=el('tr');const key='fas|'+x.k;tr.style.cursor='pointer';tr.title='Show last 7 days';if(AN.open===key)tr.classList.add('open');
+    const n=el('td','dest',x.k);n.title=x.k;tr.append(n);
+    tr.append(el('td','n',`${fpct(x.asrB)} → ${fpct(x.asrA)}`),el('td','n',`${f2(x.acdB)} → ${f2(x.acdA)}`));
+    tr.append(el('td','n',`${f0(x.b.att)} → ${f0(x.a.att)}`),el('td','n',`${f0(x.b.conn)} → ${f0(x.a.conn)}`),el('td','n',`${f0(x.b.min)} → ${f0(x.a.min)}`));
+    tr.append(el('td','n '+sgn(x.a.pl),f2(x.a.pl)));
+    tr.append(el('td','who',who(topParties(Arows,x.k,true))),el('td','who',who(topParties(Arows,x.k,false))));
+    tr.onclick=()=>{AN.open=AN.open===key?null:key;const y=window.scrollY;renderAna();window.scrollTo(0,y)};
+    tb.append(tr);
+    if(AN.open===key){const er=el('tr','trend-row');const td=el('td');td.colSpan=9;td.append(trendPanel('dest',x.k,()=>jumpTo('dest',x.k)));er.append(td);tb.append(er)}
+  }
+  t.append(tb);w.append(t);c.append(w);
+  c.append(el('div','muted fas-note','A higher ASR with shorter calls can mean calls are being answered artificially (false answer supervision, call-centre or generated traffic). Check the customers sending it and the vendors terminating it.'));
+  return c;
+}
+
 function renderAna(){
   const box=$('#analytics');box.innerHTML='';
   if(!dayIdx.length){box.append(el('div','card empty','Analytics needs at least one daily file.'));return}
@@ -449,7 +488,9 @@ function renderAna(){
   const thr=el('input');thr.type='number';thr.min=5;thr.step=5;thr.value=AN.thr;thr.className='numin';thr.onchange=()=>{AN.thr=Math.max(1,+thr.value||30);renderAna()};
   const mm=el('input');mm.type='number';mm.min=0;mm.step=100;mm.value=AN.minMin;mm.className='numin';mm.onchange=()=>{AN.minMin=Math.max(0,+mm.value||0);renderAna()};
   const seg=el('div','seg');[['flag','Flagged only'],['all','All']].forEach(([v,t])=>{const b=el('button',AN.show===v?'on':'',t);b.onclick=()=>{AN.show=v;renderAna()};seg.append(b)});
-  ctl.append(lab('Compare',sa),lab('against',sb),lab('Flag change ≥ %',thr),lab('Min. minutes',mm),seg);
+  const fa=el('input');fa.type='number';fa.min=1;fa.step=1;fa.value=AN.fasAsr;fa.className='numin';fa.onchange=()=>{AN.fasAsr=Math.max(1,+fa.value||5);renderAna()};
+  const fc=el('input');fc.type='number';fc.min=5;fc.step=5;fc.value=AN.fasAcd;fc.className='numin';fc.onchange=()=>{AN.fasAcd=Math.max(1,+fc.value||20);renderAna()};
+  ctl.append(lab('Compare',sa),lab('against',sb),lab('Flag change ≥ %',thr),lab('Min. minutes',mm),lab('FAS: ASR up ≥ pts',fa),lab('and ACD down ≥ %',fc),seg);
   box.append(ctl);
   const A=anaSet(AN.a),B=anaSet(AN.b);AN.la=A.label.replace(/^\w{3} /,'').replace(/ \d{4}$/,'');AN.lb=B.label.startsWith('avg')?'avg':B.label.replace(/^\w{3} /,'').replace(/ \d{4}$/,'');
   if(AN.a===AN.b){box.append(el('div','card empty','Pick two different periods to compare.'));return}
@@ -466,8 +507,9 @@ function renderAna(){
   const dl=compare(A.rows,B.rows,r=>r.d,isC),cl=compare(A.rows,B.rows,r=>r.p,isC),vl=compare(A.rows,B.rows,r=>r.p,isV);
   const sum=el('div','card dh');const cnt=(l)=>{const m={};l.forEach(x=>x.flags.forEach(([t])=>{const key=t.split(' ')[0]==='Now'?'Loss':t.split(' ')[0];m[key]=(m[key]||0)+1}));return m};
   const all={};[dl,cl,vl].forEach(l=>Object.entries(cnt(l)).forEach(([a,b])=>all[a]=(all[a]||0)+b));
-  sum.append(el('div','muted',`Flags: volume change ≥ ${AN.thr}% where either side has ≥ ${f0(AN.minMin)} minutes; ASR down ≥ 5 pts; ACD down ≥ 25%; profit turning negative.`));
-  const chips=el('div');chips.style.marginTop='8px';Object.entries(all).forEach(([a,b])=>chips.append(el('span','flag '+(['Up','New'].includes(a)?'up':'down'),`${a}: ${b}`)));if(!Object.keys(all).length)chips.append(el('span','muted','No flags at these thresholds.'));sum.append(chips);box.append(sum);
+  sum.append(el('div','muted',`Flags: volume change ≥ ${AN.thr}% where either side has ≥ ${f0(AN.minMin)} minutes; ASR down ≥ 5 pts; ACD down ≥ 25%; profit turning negative; FAS? = ASR up ≥ ${AN.fasAsr} pts and ACD down ≥ ${AN.fasAcd}% at the same time (at least 200 attempts and 50 connected calls on both days).`));
+  const chips=el('div');chips.style.marginTop='8px';Object.entries(all).forEach(([a,b])=>chips.append(el('span','flag '+(['Up','New'].includes(a)?'up':a==='FAS?'?'fas':'down'),`${a}: ${b}`)));if(!Object.keys(all).length)chips.append(el('span','muted','No flags at these thresholds.'));sum.append(chips);box.append(sum);
+  box.append(fasCard(dl,A.rows,B.rows));
   box.append(anaTable('Destinations','customer traffic per destination · click a row for its last 7 days',dl,'Destination',n=>jumpTo('dest',n),'dest'));
   box.append(anaTable('Customers','Originated · click a row for its last 7 days',cl,'Customer',n=>jumpTo('cust',n),'cust'));
   box.append(anaTable('Vendors','Terminated · click a row for its last 7 days',vl,'Vendor',n=>jumpTo('supp',n),'supp'));
