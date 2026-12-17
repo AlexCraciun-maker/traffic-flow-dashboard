@@ -1,6 +1,6 @@
 {
-  "ui": "1.0.6",
+  "ui": "1.0.7",
   "shell": "1.0.0",
-  "notes": "New look: colour header, a colour per tab, figure tiles coloured by meaning, softer cards and tables (light and dark mode).",
+  "notes": "Destinations: vendors that book the same traffic under another label of the country (or under the customer's 'Unknown') are now matched in, so vendor minutes add up to customer minutes.",
   "minShell": "1.0.0"
 }

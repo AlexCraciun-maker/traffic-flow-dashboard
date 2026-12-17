@@ -527,9 +527,56 @@ function anaTable(title,sub,list,firstLabel,jump,kind){
   return c;
 }
 function jumpTo(m,name){ if(AN.a.startsWith('d:')){period=AN.a;$('#month').value=period;applyPeriod();topKpis()} mode=m; S[m].q='';S[m].country='';S[m].other='';S[m].sel=name; setupMode(); window.scrollTo({top:0}); }
+// ---------- matching vendor traffic to customer destinations ----------
+// Customers and vendors can label the same calls differently (e.g. a customer's "Iran- MTN- mobile"
+// is booked by a vendor without an MTN line as "Iran- mobile"). Within each country, vendor minutes
+// booked under the same label are matched first; vendor minutes left over are shared across the
+// customer destinations that still lack vendor minutes, in proportion to what each lacks.
+// Result: for each destination, vendor minutes add up to its customer minutes (within billing rounding).
+const allocCache=new WeakMap();
+function vendorAlloc(rs){
+  if(allocCache.has(rs))return allocCache.get(rs);
+  const byC=new Map();
+  for(const r of rs){const k=country(r.d);let o=byC.get(k);if(!o){o={C:new Map(),V:new Map(),vr:[]};byC.set(k,o)}
+    if(r.cust)o.C.set(r.d,(o.C.get(r.d)||0)+r.min);else{o.V.set(r.d,(o.V.get(r.d)||0)+r.min);o.vr.push(r)}}
+  const out=new Map();
+  const add=(d,r,f)=>{if(f<=1e-9)return;const x=Object.assign({},r,{att:r.att*f,conn:r.conn*f,min:r.min*f,revenue:r.revenue*f,cost:r.cost*f,pl:r.pl*f,d,bookedAs:r.d!==d?r.d:null,share:f});
+    let a=out.get(d);if(!a){a=[];out.set(d,a)}a.push(x)};
+  const leftover=[];   // vendor traffic with no customer destination left to match in its own country
+  for(const [k,o] of byC){
+    if(k==='Unknown')continue;
+    const m=new Map(),x=new Map();let X=0;
+    for(const [d,c] of o.C){const v=o.V.get(d)||0,mm=Math.min(c,v);m.set(d,mm);const ex=c-mm;if(ex>1e-6){x.set(d,ex);X+=ex}}
+    const parts=[];let P=0;
+    for(const r of o.vr){
+      const V=o.V.get(r.d)||0;
+      const f=V>0?(m.has(r.d)?m.get(r.d)/V:0):(o.C.has(r.d)?1:0);   // share that stays on its own label
+      add(r.d,r,f);
+      const rest=1-f; if(rest>1e-9){parts.push([r,rest]);P+=r.min*rest}
+    }
+    // spare vendor minutes fill the gaps, never more than the gaps; what is left over goes on below
+    const h=P>0?Math.min(1,X/P):(X>0?1:0);
+    for(const [r,rest] of parts){
+      if(X>0&&h>0)for(const [d,ex] of x)add(d,r,rest*h*ex/X);
+      if(h<1)leftover.push([r,rest*(1-h)]);
+    }
+  }
+  // Customers book numbers missing from their price list as "Unknown", while the vendor books the same calls
+  // under a real country: leftover vendor traffic fills the customer's "Unknown" up to its minutes.
+  const u=byC.get('Unknown');
+  const uC=u?(u.C.get('Unknown')||0):0, uV=u?(u.V.get('Unknown')||0):0;
+  if(u)for(const r of u.vr)add('Unknown',r,1);
+  const need=Math.max(0,uC-uV), L=leftover.reduce((s,[r,f])=>s+r.min*f,0);
+  const g=L>0?Math.min(1,need/L):0;
+  for(const [r,f] of leftover){add('Unknown',r,f*g);add(r.d,r,f*(1-g))}
+  allocCache.set(rs,out);return out;
+}
+const vendorRowsFor=(rs,dest)=>vendorAlloc(rs).get(dest)||[];
+
 // ---------- possible FAS / generated traffic: ASR up and ACD down on the same destination ----------
 function topParties(rows,dest,cust){
-  const m=new Map();for(const r of rows){if(r.d!==dest||r.cust!==cust)continue;const o=m.get(r.p)||{p:r.p,conn:0,att:0,min:0};o.conn+=r.conn;o.att+=r.att;o.min+=r.min;m.set(r.p,o)}
+  const src=cust?rows:vendorRowsFor(rows,dest);
+  const m=new Map();for(const r of src){if(r.d!==dest||r.cust!==cust)continue;const o=m.get(r.p)||{p:r.p,conn:0,att:0,min:0};o.conn+=r.conn;o.att+=r.att;o.min+=r.min;m.set(r.p,o)}
   return [...m.values()].filter(o=>o.conn>0).sort((x,y)=>y.conn-x.conn).slice(0,3);
 }
 function fasScore(x){return (x.asrA-x.asrB)*((x.acdB-x.acdA)/x.acdB)*Math.sqrt(x.a.conn)}
@@ -727,7 +774,7 @@ function renderList(){
 const NUMCOLS=[['price','Rate'],['att','Attempts'],['conn','Conn.'],['min','Minutes'],['asr','ASR %'],['acd','ACD'],['rev','Rev. price'],['profit','Profit %'],['revenue','Revenue'],['cost','Cost'],['pl','Profit']];
 function cell(r,k){
   switch(k){
-    case 'p':return r.p; case 'd':return r.d; case 'price':return fp(r.price); case 'rev':return fp(r.rev);
+    case 'p':return r.p+(r.bookedAs?` · booked as ${r.bookedAs}${r.share<0.995?` (${Math.round(r.share*100)}% of it)`:''}`:(r.share!=null&&r.share<0.995?` (${Math.max(1,Math.round(r.share*100))}% of its traffic here)`:'')); case 'd':return r.d; case 'price':return fp(r.price); case 'rev':return fp(r.rev);
     case 'att':case 'conn':return f0(r[k]); case 'min':return f2(r.min);
     case 'asr':return r.asr==null?'–':r.asr; case 'acd':return f2(r.acd);
     case 'profit':return r.profit==null?'–':f2(r.profit); case 'revenue':case 'cost':case 'pl':return f2(r[k]);
@@ -807,7 +854,7 @@ function renderDetail(){
   const box=$('#detail'); box.innerHTML=''; const s=st();
   if(!s.sel){box.append(el('div','card empty',mode==='dest'?'Pick a destination on the left':mode==='supp'?'Pick a vendor on the left':'Pick a customer on the left'));return}
   if(mode==='dest'){
-    let cs=rows.filter(r=>r.d===s.sel&&r.cust), ss=rows.filter(r=>r.d===s.sel&&!r.cust);
+    let cs=rows.filter(r=>r.d===s.sel&&r.cust), ss=vendorRowsFor(rows,s.sel);
     if(onlyConn){cs=cs.filter(r=>r.conn>0);ss=ss.filter(r=>r.conn>0)}
     const ca=agg(cs), sa=agg(ss);
     const head=header(s.sel,country(s.sel),cs,ss); const k=el('div','dkpis');
@@ -823,6 +870,7 @@ function renderDetail(){
       hd.append(el('h2',null,metric==='min'?'Customer minutes on this destination':'Customer attempts on this destination'),el('span','muted',metric==='min'?'by customer, top 15':'no connected minutes — showing attempts'));c.append(hd,ch);box.append(c)}
     box.append(tableCard('Customers sending traffic','Originated · click a column to sort',cs,ts.a,'p','Partner','Total customers','No customer traffic on this destination'));
     box.append(tableCard('Vendors terminating','Terminated',ss,ts.b,'p','Partner','Total vendors','No vendor traffic on this destination'));
+    if(ss.some(r=>r.bookedAs||(r.share!=null&&r.share<0.995)))box.lastChild.append(el('div','muted fas-note','Some vendors book this traffic under another label of the same country (shown as “booked as …”). Their minutes are shared out within the country so that vendor minutes match customer minutes; the split is an estimate, the totals are not.'));
   }else if(mode==='supp'){
     let ss=rows.filter(r=>r.p===s.sel&&!r.cust), cs=rows.filter(r=>r.p===s.sel&&r.cust);
     if(s.country){cs=cs.filter(r=>country(r.d)===s.country);ss=ss.filter(r=>country(r.d)===s.country)}
