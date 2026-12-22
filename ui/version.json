@@ -1,6 +1,6 @@
 {
-  "ui": "1.0.10",
+  "ui": "1.0.11",
   "shell": "1.0.0",
-  "notes": "By destination: the Customers sending traffic and Vendors terminating tables now run the full width of the page under the list; the list ends level with the minutes chart. Fits portrait monitors (1080 px wide).",
+  "notes": "By customer and By vendor: their tables now run the full width of the page under the list too, as on By destination.",
   "minShell": "1.0.0"
 }

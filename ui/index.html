@@ -975,8 +975,8 @@ function renderDetail(){
     {const tc=trendCard('supp',s.sel,s.country?(r=>country(r.d)===s.country):null,s.country?s.country+' only':'');if(tc)box.append(tc)}
     if(ss.length){const c=el('div','card');const {box:ch,metric}=barChart(ss,'d');const hd=el('div','hd');
       hd.append(el('h2',null,metric==='min'?'Minutes by destination':'Attempts by destination'),el('span','muted',metric==='min'?'top 15':'no connected minutes — showing attempts'));c.append(hd,ch);box.append(c)}
-    box.append(tableCard('Destinations this vendor terminates','Terminated · click a column to sort',ss,ts.b,'d','Destination','Total','No vendor traffic for this partner'));
-    if(cs.length)box.append(tableCard('Same partner as customer','Originated',cs,ts.a,'d','Destination','Total',''));
+    wide.append(tableCard('Destinations this vendor terminates','Terminated · click a column to sort',ss,ts.b,'d','Destination','Total','No vendor traffic for this partner'));
+    if(cs.length)wide.append(tableCard('Same partner as customer','Originated',cs,ts.a,'d','Destination','Total',''));
   }else{
     let cs=rows.filter(r=>r.p===s.sel&&r.cust), ss=rows.filter(r=>r.p===s.sel&&!r.cust);
     if(s.country){cs=cs.filter(r=>country(r.d)===s.country);ss=ss.filter(r=>country(r.d)===s.country)}
@@ -992,8 +992,8 @@ function renderDetail(){
     {const tc=trendCard('cust',s.sel,s.country?(r=>country(r.d)===s.country):null,s.country?s.country+' only':'');if(tc)box.append(tc)}
     if(cs.length){const c=el('div','card');const {box:ch,metric}=barChart(cs,'d');const hd=el('div','hd');
       hd.append(el('h2',null,metric==='min'?'Minutes by destination':'Attempts by destination'),el('span','muted',metric==='min'?'top 15':'no connected minutes — showing attempts'));c.append(hd,ch);box.append(c)}
-    box.append(tableCard('Destinations this customer sends','Originated · click a column to sort',cs,ts.a,'d','Destination','Total','No customer traffic for this partner'));
-    if(ss.length)box.append(tableCard('Same partner as vendor','Terminated',ss,ts.b,'d','Destination','Total',''));
+    wide.append(tableCard('Destinations this customer sends','Originated · click a column to sort',cs,ts.a,'d','Destination','Total','No customer traffic for this partner'));
+    if(ss.length)wide.append(tableCard('Same partner as vendor','Terminated',ss,ts.b,'d','Destination','Total',''));
   }
 }
 
