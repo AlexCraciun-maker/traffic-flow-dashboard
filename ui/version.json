@@ -1,6 +1,6 @@
 {
-  "ui": "1.0.9",
+  "ui": "1.0.10",
   "shell": "1.0.0",
-  "notes": "Period selector: new 'Last 3 days' and 'Last 7 days' options, ending on the newest daily file.",
+  "notes": "By destination: the Customers sending traffic and Vendors terminating tables now run the full width of the page under the list; the list ends level with the minutes chart. Fits portrait monitors (1080 px wide).",
   "minShell": "1.0.0"
 }

@@ -40,6 +40,8 @@ h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
 #apBtn{margin-left:8px}
 .ap-banner{position:fixed;top:12px;right:12px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;z-index:30}
 .numin{width:80px}
+#detailWide{margin-top:16px}
+#detailWide:empty{display:none}
 .btn-sm{font-size:12px;padding:4px 10px}
 .subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 -4px}
 .subtabs button{font:inherit;font-size:13.5px;font-weight:500;border:1px solid var(--line2);background:var(--surface);color:var(--ink2);padding:7px 14px;border-radius:99px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -194,6 +196,8 @@ input[type=number]{font:inherit;color:var(--ink);background:var(--surface);borde
 #fas-card h2::before{background:#e8962e}
 @media (prefers-color-scheme:dark){#fas-card{border-color:#5a4220;box-shadow:var(--shadow)}#fas-card .hd{background:linear-gradient(180deg,#2c2214,var(--surface))}}
 .trend-tbl .cur{background:var(--accentSoft);color:var(--accent)}
+.trend-tbl th,.trend-tbl td{padding:5px 6px;font-size:12.5px}
+@media (max-width:1200px){.trend-tbl th,.trend-tbl td{padding:4px 4px;font-size:12px}}
 .tip{background:#1c2434;color:#fff;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.2)}
 </style>
 </head>
@@ -241,6 +245,7 @@ input[type=number]{font:inherit;color:var(--ink);background:var(--surface);borde
 
     <div class="detail" id="detail"></div>
   </div>
+  <div id="detailWide" class="detail"></div>
   <div id="analytics" class="detail" hidden></div>
   <div class="note">Figures from the uploaded report. Customer = Originated rows, Vendor = Terminated rows. ASR = connected ÷ attempts; ACD = minutes ÷ connected (totals recomputed from the rows). Revenue / Cost: on customer rows Revenue = rate × minutes and Cost = reverse price × minutes; on vendor rows Cost = rate × minutes and Revenue = reverse price × minutes. Profit = Revenue − Cost. Profit % is the system's own figure per row (its billing can differ slightly from rate × minutes); in totals it is Profit ÷ Cost. List figures cover the customer side; on the destination list Sell = customer rate and Buy = reverse price (cost rate), both minutes-weighted. Months combine every file loaded for that month; days are the daily files.</div>
 </div>
@@ -775,7 +780,7 @@ function setupMode(){
   document.body.dataset.mode=mode;
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
   const ana=mode==='ana';
-  $('#analytics').hidden=!ana; document.querySelector('.grid').hidden=ana; document.querySelector('.wrap > .filters').hidden=ana;
+  $('#analytics').hidden=!ana; document.querySelector('.grid').hidden=ana; $('#detailWide').hidden=ana; document.querySelector('.wrap > .filters').hidden=ana;
   $('#topKpis').hidden=ana; document.querySelector('header .period').style.visibility=ana?'hidden':''; {const c=$('#cnt');if(ana){if(!c.dataset.ana){c.dataset.prev=c.textContent;c.dataset.ana='1'}c.textContent='Day-by-day comparison · changes and flags'}else if(c.dataset.ana){c.textContent=c.dataset.prev||'';delete c.dataset.ana}}
   document.querySelector('.grid').classList.add('wide');
   if(ana){try{history.replaceState(null,'','#analytics')}catch(e){};renderAna();return}
@@ -935,6 +940,7 @@ function header(title,subtitle,a,b){
 
 function renderDetail(){
   const box=$('#detail'); box.innerHTML=''; const s=st();
+  const wide=$('#detailWide'); wide.innerHTML='';   // full-width area under the list (destination tables)
   if(!s.sel){box.append(el('div','card empty',mode==='dest'?'Pick a destination on the left':mode==='supp'?'Pick a vendor on the left':'Pick a customer on the left'));return}
   if(mode==='dest'){
     let cs=rows.filter(r=>r.d===s.sel&&r.cust), ss=vendorRowsFor(rows,s.sel);
@@ -951,9 +957,9 @@ function renderDetail(){
     {const tc=trendCard('dest',s.sel,null,'customer side');if(tc)box.append(tc)}
     if(cs.length){const c=el('div','card');const {box:ch,metric}=barChart(cs,'p');const hd=el('div','hd');
       hd.append(el('h2',null,metric==='min'?'Customer minutes on this destination':'Customer attempts on this destination'),el('span','muted',metric==='min'?'by customer, top 15':'no connected minutes — showing attempts'));c.append(hd,ch);box.append(c)}
-    box.append(tableCard('Customers sending traffic','Originated · click a column to sort',cs,ts.a,'p','Partner','Total customers','No customer traffic on this destination'));
-    box.append(tableCard('Vendors terminating','Terminated',ss,ts.b,'p','Partner','Total vendors','No vendor traffic on this destination'));
-    if(ss.some(r=>r.bookedAs||(r.share!=null&&r.share<0.995)))box.lastChild.append(el('div','muted fas-note','Some vendors book this traffic under another label of the same country (shown as “booked as …”). Their minutes are shared out within the country so that vendor minutes match customer minutes; the split is an estimate, the totals are not.'));
+    wide.append(tableCard('Customers sending traffic','Originated · click a column to sort',cs,ts.a,'p','Partner','Total customers','No customer traffic on this destination'));
+    wide.append(tableCard('Vendors terminating','Terminated',ss,ts.b,'p','Partner','Total vendors','No vendor traffic on this destination'));
+    if(ss.some(r=>r.bookedAs||(r.share!=null&&r.share<0.995)))wide.lastChild.append(el('div','muted fas-note','Some vendors book this traffic under another label of the same country (shown as “booked as …”). Their minutes are shared out within the country so that vendor minutes match customer minutes; the split is an estimate, the totals are not.'));
   }else if(mode==='supp'){
     let ss=rows.filter(r=>r.p===s.sel&&!r.cust), cs=rows.filter(r=>r.p===s.sel&&r.cust);
     if(s.country){cs=cs.filter(r=>country(r.d)===s.country);ss=ss.filter(r=>country(r.d)===s.country)}
