@@ -341,6 +341,12 @@ let period='m:'+monthsList[monthsList.length-1], rows=[], customers=[], dests=[]
 function periodIdx(v){
   if(v==='all')return PER.map((_,i)=>i);
   if(v.startsWith('m:'))return PER.map((p,i)=>p.month===v.slice(2)?i:-1).filter(i=>i>=0);
+  if(v.startsWith('l:')){   // last N days, ending on the newest daily file
+    if(!dayIdx.length)return [];
+    const n=+v.slice(2), last=PER[dayIdx[dayIdx.length-1]].from;
+    const d=new Date(last+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(n-1));const first=d.toISOString().slice(0,10);
+    return dayIdx.filter(i=>PER[i].from>=first&&PER[i].from<=last);
+  }
   return [+v.slice(2)];
 }
 function applyPeriod(){
@@ -348,12 +354,15 @@ function applyPeriod(){
   customers=[...new Set(rows.filter(r=>r.cust).map(r=>r.p))].sort(cmpName);
   dests=[...new Set(rows.map(r=>r.d))].sort(cmpName);
   const c=coverage(idx);
-  const name=period==='all'?'All periods':period.startsWith('m:')?monthLabel(period.slice(2)):`${PER[+period.slice(2)].dow} ${PER[+period.slice(2)].label}`;
+  const name=period==='all'?'All periods':period.startsWith('l:')?`Last ${period.slice(2)} days`:period.startsWith('m:')?monthLabel(period.slice(2)):`${PER[+period.slice(2)].dow} ${PER[+period.slice(2)].label}`;
   const cntText=`${name} · covers ${c.text} (${c.days} day${c.days>1?'s':''}) · ${f0(rows.length)} rows`;
   {const c=$('#cnt');if(c.dataset.ana)c.dataset.prev=cntText;else c.textContent=cntText}
 }
 function buildPeriodSelect(){
   const s=$('#month');s.innerHTML='';
+  if(dayIdx.length){const g0=el('optgroup');g0.label='Recent';
+    [3,7].forEach(n=>{const idx=periodIdx('l:'+n);if(!idx.length)return;const c=coverage(idx);const o=el('option',null,`Last ${n} days (${c.text.replace(/ \d{4}$/,'')}${c.days<n?`, ${c.days} with data`:''})`);o.value='l:'+n;g0.append(o)});
+    s.append(g0)}
   const g1=el('optgroup');g1.label='Months';
   monthsList.forEach(m=>{const idx=periodIdx('m:'+m);const c=coverage(idx);const o=el('option',null,`${monthLabel(m)}${c.days<new Date(+m.slice(0,4),+m.slice(5),0).getDate()?` (${c.text.replace(/ \d{4}$/,'')})`:''}`);o.value='m:'+m;g1.append(o)});
   s.append(g1);
@@ -593,7 +602,7 @@ async function exportList(){
   const per=$('#month').selectedOptions[0]?.textContent||'';
   const filt=[s.q&&`search “${s.q}”`,s.country&&s.country,s.other&&(mode==='dest'?'customer ':'destination ')+s.other,onlyConn&&'with connected calls only'].filter(Boolean).join(', ');
   const title=`${what} · ${per}${filt?' · '+filt:''} · ${mode==='supp'?'vendor side':'customer side'}`;
-  const stamp=period.startsWith('d:')?PER[+period.slice(2)].from:period.startsWith('m:')?period.slice(2):'all-periods';
+  const stamp=period.startsWith('d:')?PER[+period.slice(2)].from:period.startsWith('m:')?period.slice(2):period.startsWith('l:')?`last-${period.slice(2)}-days-to-${PER[dayIdx[dayIdx.length-1]].from}`:'all-periods';
   const bytes=XL.book(what,C,rows,title);
   const b=$('#exportList');b.disabled=true;const old=b.textContent;b.textContent='Exporting…';
   try{const st=await saveFile(`${what}_${stamp}.xlsx`,bytes);if(st==='saved')toast(`${what} exported (${rows.length} rows)`)}
