@@ -63,8 +63,8 @@ tr.trend-row:hover{background:none}
 .trend-tbl td:first-child{color:var(--ink2);font-weight:500}
 .trend-tbl .cur{font-weight:700;background:var(--accentSoft)}
 .flag{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;margin:1px 4px 1px 0;white-space:nowrap}
-.flag.up{background:#e3f1ea;color:#1d6b42}.flag.fas{background:#fdf0d5;color:#8a5300}.flag.down{background:#fbe7e4;color:#a5311f}
-@media (prefers-color-scheme:dark){.flag.up{background:#183326;color:#7fd3a4}.flag.fas{background:#3a2c10;color:#f3c66b}.flag.down{background:#3a1d19;color:#f2a193}}
+.flag.up{background:#e3f1ea;color:#1d6b42}.flag.lowasr{background:#fde3e1;color:#b42318}.flag.fas{background:#fdf0d5;color:#8a5300}.flag.down{background:#fbe7e4;color:#a5311f}
+@media (prefers-color-scheme:dark){.flag.up{background:#183326;color:#7fd3a4}.flag.lowasr{background:#3d1a17;color:#ff9b8f}.flag.fas{background:#3a2c10;color:#f3c66b}.flag.down{background:#3a1d19;color:#f2a193}}
 [hidden]{display:none!important}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
@@ -191,6 +191,12 @@ input[type=number]{font:inherit;color:var(--ink);background:var(--surface);borde
 .subtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .subtabs button.on .pill{background:rgba(255,255,255,.25);color:#fff}
 /* analytics: the FAS list in amber */
+#lowasr-card{border-color:#f3c2bd;box-shadow:0 0 0 1px #fadcd8 inset,var(--shadow)}
+#lowasr-card .hd{background:linear-gradient(180deg,#fff0ee,var(--surface))}
+#lowasr-card h2::before{background:#e0483a}
+#lowasr-card .hd h2 .pill{background:#fde3e1;color:#b42318}
+#lowasr-card td.dest,#fas-card td.dest{white-space:normal;min-width:120px;max-width:170px}
+@media (prefers-color-scheme:dark){#lowasr-card{border-color:#5a2420;box-shadow:var(--shadow)}#lowasr-card .hd{background:linear-gradient(180deg,#2e1614,var(--surface))}}
 #fas-card{border-color:#f1d3a6;box-shadow:0 0 0 1px #f8e3c3 inset,var(--shadow)}
 #fas-card .hd{background:linear-gradient(180deg,#fff5e6,var(--surface))}
 #fas-card h2::before{background:#e8962e}
@@ -453,7 +459,7 @@ function trendCard(kind,name,extra,sub){
   const c=el('div','card');const p=trendPanel(kind,name,null,e.i,extra,e.note||sub);p.style.background='var(--surface)';c.append(p);return c;
 }
 // ---------- analytics ----------
-const AN={a:null,b:null,thr:30,minMin:500,fasAsr:5,fasAcd:20,sub:'dest',
+const AN={a:null,b:null,thr:30,minMin:500,fasAsr:5,fasAcd:20,lowAtt:200,lowAsr:1,sub:'dest',
   showBy:{dest:'flag',cust:'flag',supp:'flag'},
   sortBy:{dest:{k:'abs',dir:-1},cust:{k:'abs',dir:-1},supp:{k:'abs',dir:-1}}};
 // remember the chosen sub-page and Flagged/All per sub-page (this browser / this Mac only)
@@ -493,6 +499,7 @@ function compare(A,B,keyFn,filter,withFas){
     // ASR up + ACD down together: typical of FAS / CC / generated traffic
     const fas=!!withFas&&asrA!=null&&asrB!=null&&acdA!=null&&acdB&&a.att>=200&&b.att>=200&&a.conn>=50&&b.conn>=50
       &&asrA-asrB>=AN.fasAsr&&(acdB-acdA)/acdB*100>=AN.fasAcd;
+    if(withFas&&a.att>=AN.lowAtt&&a.conn/a.att*100<AN.lowAsr)flags.push([`Low ASR ${(a.conn/a.att*100).toFixed(2)}%`,'lowasr']);
     if(fas)flags.push([`FAS? ASR +${Math.round(asrA-asrB)} pts, ACD −${Math.round((acdB-acdA)/acdB*100)}%`,'fas']);
     if(big){
       if(b.min<1&&a.min>=AN.minMin)flags.push(['New','up']);
@@ -661,6 +668,40 @@ function vendorAlloc(rs){
 }
 const vendorRowsFor=(rs,dest)=>vendorAlloc(rs).get(dest)||[];
 
+// ---------- low ASR: many attempts, almost nothing answered (destinations, customer side, compared day) ----------
+function partiesBy(src,dest,cust){
+  const m=new Map();for(const r of src){if(r.d!==dest||r.cust!==cust)continue;const o=m.get(r.p)||{p:r.p,conn:0,att:0,min:0};o.conn+=r.conn;o.att+=r.att;o.min+=r.min;m.set(r.p,o)}
+  return [...m.values()].filter(o=>o.att>=1).sort((x,y)=>y.att-x.att).slice(0,3);
+}
+const isLowAsr=g=>g.att>=AN.lowAtt&&(g.conn/g.att*100)<AN.lowAsr;
+function lowAsrCard(dl,Arows,Brows){
+  const c=el('div','card');c.id='lowasr-card';const h=el('div','hd');
+  const L=dl.filter(x=>isLowAsr(x.a)).sort((x,y)=>y.a.att-x.a.att);
+  const h2=el('h2',null,'Many attempts, almost no answers');h2.append(el('span','pill',L.length+' destination'+(L.length===1?'':'s')));
+  h.append(h2,el('span','muted',`${AN.la}: ≥ ${f0(AN.lowAtt)} customer attempts and ASR under ${AN.lowAsr}% · click a row for its last 7 days`));c.append(h);
+  if(!L.length){c.append(el('div','empty',`No destination had ≥ ${f0(AN.lowAtt)} attempts with ASR under ${AN.lowAsr}% on ${AN.la}.`));return c}
+  const w=el('div','tblwrap');const t=el('table');const hr=el('tr');
+  [['Destination',0],['Attempts',1],['Connected',1],['ASR',1],['Minutes',1],['Attempts '+AN.lb,1],['ASR '+AN.lb,1],['',0],['Main customers (attempts, ASR)',0],['Vendors tried (attempts, ASR)',0]].forEach(([l,n])=>hr.append(el('th',n?'n':'',l)));
+  const th=el('thead');th.append(hr);t.append(th);const tb=el('tbody');
+  const pct=o=>o.att?(o.conn/o.att*100):null;
+  const fa=v=>v==null?'–':(v<1&&v>0?v.toFixed(2):v.toFixed(1))+'%';
+  const who=list=>list.map(o=>`${o.p} (${f0(o.att)}, ${fa(pct(o))})`).join(' · ')||'–';
+  for(const x of L){
+    const tr=el('tr');const key='low|'+x.k;tr.style.cursor='pointer';tr.title='Show last 7 days';if(AN.open===key)tr.classList.add('open');
+    const n=el('td','dest',x.k);n.title=x.k;tr.append(n);
+    tr.append(el('td','n',f0(x.a.att)),el('td','n',f0(x.a.conn)),el('td','n neg',fa(pct(x.a))),el('td','n',f0(x.a.min)));
+    tr.append(el('td','n',f0(x.b.att)),el('td','n',fa(pct(x.b))));
+    const st=el('td');st.append(x.b.att>=1&&isLowAsr(x.b)?el('span','flag lowasr','again'):el('span','flag up','new'));tr.append(st);
+    tr.append(el('td','who',who(partiesBy(Arows,x.k,true))),el('td','who',who(partiesBy(vendorRowsFor(Arows,x.k),x.k,false))));
+    tr.onclick=()=>{AN.open=AN.open===key?null:key;const y=window.scrollY;renderAna();window.scrollTo(0,y)};
+    tb.append(tr);
+    if(AN.open===key){const er=el('tr','trend-row');const td=el('td');td.colSpan=10;td.append(trendPanel('dest',x.k,()=>jumpTo('dest',x.k)));er.append(td);tb.append(er)}
+  }
+  t.append(tb);w.append(t);c.append(w);
+  c.append(el('div','muted fas-note','Lots of attempts with almost nothing answered usually means a blocked or failing route, numbers that do not exist (dialler or wangiri-type traffic), or a customer retrying the same numbers. “again” = it was already like this on '+AN.lb+', “new” = it was not. Vendors “–” = the attempts were not sent to any vendor (no route, or rejected before routing).'));
+  return c;
+}
+
 // ---------- possible FAS / generated traffic: ASR up and ACD down on the same destination ----------
 function topParties(rows,dest,cust){
   const src=cust?rows:vendorRowsFor(rows,dest);
@@ -706,8 +747,10 @@ function renderAna(){
   const thr=el('input');thr.type='number';thr.min=5;thr.step=5;thr.value=AN.thr;thr.className='numin';thr.onchange=()=>{AN.thr=Math.max(1,+thr.value||30);renderAna()};
   const mm=el('input');mm.type='number';mm.min=0;mm.step=100;mm.value=AN.minMin;mm.className='numin';mm.onchange=()=>{AN.minMin=Math.max(0,+mm.value||0);renderAna()};
   const fa=el('input');fa.type='number';fa.min=1;fa.step=1;fa.value=AN.fasAsr;fa.className='numin';fa.onchange=()=>{AN.fasAsr=Math.max(1,+fa.value||5);renderAna()};
+  const la=el('input');la.type='number';la.min=1;la.step=50;la.value=AN.lowAtt;la.className='numin';la.onchange=()=>{AN.lowAtt=Math.max(1,+la.value||200);renderAna()};
+  const lr=el('input');lr.type='number';lr.min=0.1;lr.step=0.5;lr.value=AN.lowAsr;lr.className='numin';lr.onchange=()=>{AN.lowAsr=Math.max(0.01,+lr.value||1);renderAna()};
   const fc=el('input');fc.type='number';fc.min=5;fc.step=5;fc.value=AN.fasAcd;fc.className='numin';fc.onchange=()=>{AN.fasAcd=Math.max(1,+fc.value||20);renderAna()};
-  ctl.append(lab('Compare',sa),lab('against',sb),lab('Flag change ≥ %',thr),lab('Min. minutes',mm),lab('FAS: ASR up ≥ pts',fa),lab('and ACD down ≥ %',fc));
+  ctl.append(lab('Compare',sa),lab('against',sb),lab('Flag change ≥ %',thr),lab('Min. minutes',mm),lab('FAS: ASR up ≥ pts',fa),lab('and ACD down ≥ %',fc),lab('Low ASR: attempts ≥',la),lab('and ASR under %',lr));
   box.append(ctl);
   const A=anaSet(AN.a),B=anaSet(AN.b);AN.la=A.label.replace(/^\w{3} /,'').replace(/ \d{4}$/,'');AN.lb=B.label.startsWith('avg')?'avg':B.label.replace(/^\w{3} /,'').replace(/ \d{4}$/,'');
   if(AN.a===AN.b){box.append(el('div','card empty','Pick two different periods to compare.'));return}
@@ -724,9 +767,10 @@ function renderAna(){
   const dl=compare(A.rows,B.rows,r=>r.d,isC,true),cl=compare(A.rows,B.rows,r=>r.p,isC),vl=compare(A.rows,B.rows,r=>r.p,isV); // FAS check: destinations only
   const sum=el('div','card dh');const cnt=(l)=>{const m={};l.forEach(x=>x.flags.forEach(([t])=>{const key=t.split(' ')[0]==='Now'?'Loss':t.split(' ')[0];m[key]=(m[key]||0)+1}));return m};
   const all={};[dl,cl,vl].forEach(l=>Object.entries(cnt(l)).forEach(([a,b])=>all[a]=(all[a]||0)+b));
-  sum.append(el('div','muted',`Flags: volume change ≥ ${AN.thr}% where either side has ≥ ${f0(AN.minMin)} minutes; ASR down ≥ 5 pts; ACD down ≥ 25%; profit turning negative; FAS? (destinations only) = ASR up ≥ ${AN.fasAsr} pts and ACD down ≥ ${AN.fasAcd}% at the same time (at least 200 attempts and 50 connected calls on both days).`));
-  const chips=el('div');chips.style.marginTop='8px';Object.entries(all).forEach(([a,b])=>chips.append(el('span','flag '+(['Up','New'].includes(a)?'up':a==='FAS?'?'fas':'down'),`${a}: ${b}`)));if(!Object.keys(all).length)chips.append(el('span','muted','No flags at these thresholds.'));sum.append(chips);box.append(sum);
+  sum.append(el('div','muted',`Flags: volume change ≥ ${AN.thr}% where either side has ≥ ${f0(AN.minMin)} minutes; ASR down ≥ 5 pts; ACD down ≥ 25%; profit turning negative; Low ASR (destinations only) = ≥ ${f0(AN.lowAtt)} attempts with ASR under ${AN.lowAsr}%; FAS? (destinations only) = ASR up ≥ ${AN.fasAsr} pts and ACD down ≥ ${AN.fasAcd}% at the same time (at least 200 attempts and 50 connected calls on both days).`));
+  const chips=el('div');chips.style.marginTop='8px';Object.entries(all).forEach(([a,b])=>chips.append(el('span','flag '+(['Up','New'].includes(a)?'up':a==='FAS?'?'fas':a==='Low'?'lowasr':'down'),`${a==='Low'?'Low ASR':a}: ${b}`)));if(!Object.keys(all).length)chips.append(el('span','muted','No flags at these thresholds.'));sum.append(chips);box.append(sum);
   box.append(fasCard(dl,A.rows,B.rows));
+  box.append(lowAsrCard(dl,A.rows,B.rows));
   // sub-pages: pick which breakdown to see
   const SUBS=[['dest','Destinations',dl],['cust','Customers',cl],['supp','Vendors',vl]];
   const bar=el('div','subtabs');bar.id='ana-subtabs';

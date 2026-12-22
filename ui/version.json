@@ -1,6 +1,6 @@
 {
-  "ui": "1.0.11",
+  "ui": "1.0.12",
   "shell": "1.0.0",
-  "notes": "By customer and By vendor: their tables now run the full width of the page under the list too, as on By destination.",
+  "notes": "Analytics: new 'Many attempts, almost no answers' section \u2014 destinations with at least 200 attempts and ASR under 1% on the compared day, with the customers sending and the vendors tried.",
   "minShell": "1.0.0"
 }
