@@ -1,6 +1,6 @@
 {
-  "ui": "1.0.12",
+  "ui": "1.0.13",
   "shell": "1.0.0",
-  "notes": "Analytics: new 'Many attempts, almost no answers' section \u2014 destinations with at least 200 attempts and ASR under 1% on the compared day, with the customers sending and the vendors tried.",
+  "notes": "Analytics: new 'Many attempts, almost no answers' section (\u2265200 attempts, ASR under 1%); all Analytics tables fit 1080 px-wide screens.",
   "minShell": "1.0.0"
 }
